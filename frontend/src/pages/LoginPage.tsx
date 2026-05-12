@@ -1,0 +1,118 @@
+import { motion } from "framer-motion";
+import { ArrowRight, AlertCircle, LockKeyhole, Mail, Sparkles } from "lucide-react";
+import { FormEvent, useState } from "react";
+import { useNavigate, useLocation } from "react-router-dom";
+import { Loader, PremiumButton } from "../components/BandhilkiUI";
+import { useAuthStore } from "../store/useAuthStore";
+
+export function LoginPage() {
+  const navigate  = useNavigate();
+  const location  = useLocation();
+  const login     = useAuthStore((s) => s.login);
+
+  // After login, go back to where the user came from (or dashboard)
+  const from = (location.state as { from?: { pathname: string } } | null)?.from?.pathname ?? "/dashboard";
+
+  const [email, setEmail]       = useState("admin@bandhilki.com");
+  const [password, setPassword] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError]         = useState<string | null>(null);
+
+  const handleSubmit = async (event: FormEvent) => {
+    event.preventDefault();
+    setError(null);
+    setIsLoading(true);
+
+    try {
+      const result = await login(email, password);
+      if (result.ok) {
+        navigate(from, { replace: true });
+      } else {
+        setError(result.message ?? "Invalid email or password");
+      }
+    } catch {
+      setError("Network error — please try again");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  return (
+    <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#09090b] p-6 text-white">
+      {/* Background glows */}
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_25%_20%,rgba(239,68,68,0.18),transparent_25%),radial-gradient(circle_at_75%_18%,rgba(168,85,247,0.18),transparent_26%),radial-gradient(circle_at_50%_80%,rgba(249,115,22,0.08),transparent_24%)]" />
+
+      <motion.div
+        initial={{ opacity: 0, y: 28, scale: 0.98 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        transition={{ duration: 0.45 }}
+        className="glass-panel relative z-10 w-full max-w-md rounded-[32px] p-8"
+      >
+        <div className="mb-8 text-center">
+          <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-[24px] border border-rose-500/35 bg-gradient-to-br from-rose-500/20 to-fuchsia-500/10 shadow-[0_0_28px_rgba(239,68,68,0.22)]">
+            <Sparkles className="h-7 w-7 text-rose-300" />
+          </div>
+          <h1 className="text-3xl font-semibold tracking-tight text-white">Admin Login</h1>
+          <p className="mt-3 text-sm leading-6 text-zinc-400">
+            Enter your credentials to access the BANDHILKI premium dashboard and attendance control center.
+          </p>
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-5">
+          {/* Email */}
+          <label className="block">
+            <span className="mb-2 block text-sm font-medium text-zinc-300">Email</span>
+            <div className="relative">
+              <Mail className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
+              <input
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                type="email"
+                required
+                autoComplete="email"
+                className="h-12 w-full rounded-2xl border border-white/10 bg-white/[0.03] pl-11 pr-4 text-white outline-none placeholder:text-zinc-500 focus:border-fuchsia-500/40"
+                placeholder="admin@bandhilki.com"
+              />
+            </div>
+          </label>
+
+          {/* Password */}
+          <label className="block">
+            <span className="mb-2 block text-sm font-medium text-zinc-300">Password</span>
+            <div className="relative">
+              <LockKeyhole className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
+              <input
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                type="password"
+                required
+                autoComplete="current-password"
+                className="h-12 w-full rounded-2xl border border-white/10 bg-white/[0.03] pl-11 pr-4 text-white outline-none placeholder:text-zinc-500 focus:border-fuchsia-500/40"
+                placeholder="••••••••"
+              />
+            </div>
+          </label>
+
+          {/* Error message */}
+          {error ? (
+            <motion.div
+              initial={{ opacity: 0, y: -6 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="flex items-center gap-3 rounded-2xl border border-rose-500/30 bg-rose-500/10 px-4 py-3"
+            >
+              <AlertCircle className="h-4 w-4 shrink-0 text-rose-400" />
+              <p className="text-sm text-rose-300">{error}</p>
+            </motion.div>
+          ) : null}
+
+          <PremiumButton type="submit" size="lg" className="w-full justify-center" disabled={isLoading}>
+            {isLoading
+              ? <Loader label="Authenticating" />
+              : <><span>Login to Dashboard</span><ArrowRight className="h-4 w-4" /></>
+            }
+          </PremiumButton>
+        </form>
+      </motion.div>
+    </div>
+  );
+}

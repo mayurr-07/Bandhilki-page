@@ -23,7 +23,6 @@ function getTransporter(): Transporter {
   if (_transporter) return _transporter;
 
   const host = process.env.EMAIL_HOST;
-  const port = parseInt(process.env.EMAIL_PORT ?? "587", 10);
   const user = process.env.EMAIL_USER;
   const pass = process.env.EMAIL_PASS;
 
@@ -34,19 +33,54 @@ function getTransporter(): Transporter {
   }
 
   _transporter = nodemailer.createTransport({
-    host,
-    port,
-    secure: port === 465, // true for port 465 (SSL), false for 587 (STARTTLS)
-    auth: { user, pass },
-    pool: true,          // connection pooling — critical for 300+ bulk sends
+    host: process.env.EMAIL_HOST,
+    port: Number(process.env.EMAIL_PORT) || 587,
+    secure: false,
+    requireTLS: true,
+
+    auth: {
+      user: process.env.EMAIL_USER,
+      pass: process.env.EMAIL_PASS,
+    },
+
+    pool: true,
     maxConnections: 5,
     maxMessages: 100,
+
+    connectionTimeout: 30000,
+    greetingTimeout: 30000,
+    socketTimeout: 30000,
+
+    family: 4,
+
     tls: {
-      rejectUnauthorized: false, // required for some SMTP providers
+      rejectUnauthorized: false,
     },
+  } as any);
+
+  // Add transporter.verify() at startup
+  _transporter.verify((error, success) => {
+    if (success) {
+      console.log("✅ SMTP connected");
+    } else {
+      console.error("❌ SMTP connection failed");
+      if (error) console.error("Error details:", error);
+    }
   });
 
   return _transporter;
+}
+
+/**
+ * Triggered at startup to verify SMTP connection.
+ * Does not throw if config is missing, just logs a warning.
+ */
+export function initMailService(): void {
+  try {
+    getTransporter();
+  } catch (error) {
+    console.warn("⚠️ Mail service skipped:", (error as Error).message);
+  }
 }
 
 // ─── Helper: strip data-URL prefix, return raw base64 ────────────────────────
@@ -438,45 +472,54 @@ export async function sendTestEmail(opts: TestEmailOptions): Promise<void> {
     replyToEmail,
   } = opts;
 
-  const fromAddress = process.env.EMAIL_FROM ?? process.env.EMAIL_USER ?? "";
-  const transport = getTransporter();
+  console.log(`⏳ Attempting to send test email to ${toEmail}...`);
 
-  await transport.sendMail({
-    from: `"${senderName}" <${fromAddress}>`,
-    to: toEmail,
-    replyTo: replyToEmail || undefined,
-    subject: "✅ BANDHILKI — SMTP Test Successful",
-    text: [
-      "BANDHILKI Email System — Test",
-      "=================================",
-      "",
-      "If you received this message, your SMTP configuration is working correctly.",
-      "",
-      "Configuration:",
-      `  Host : ${process.env.EMAIL_HOST ?? "not set"}`,
-      `  Port : ${process.env.EMAIL_PORT ?? "not set"}`,
-      `  User : ${process.env.EMAIL_USER ?? "not set"}`,
-      "",
-      "© BANDHILKI Events",
-    ].join("\n"),
-    html: `
-      <div style="font-family:Inter,system-ui,sans-serif;max-width:480px;margin:0 auto;background:#111;border-radius:16px;padding:32px;color:#e4e4e7;">
-        <p style="font-size:11px;letter-spacing:0.3em;text-transform:uppercase;color:rgba(239,68,68,0.7);margin-bottom:12px;">System Test</p>
-        <h2 style="font-size:24px;font-weight:800;color:#fff;margin-bottom:8px;">SMTP Working ✅</h2>
-        <p style="color:#a1a1aa;font-size:14px;line-height:1.7;">
-          Your BANDHILKI email delivery system is configured correctly.
-          Invitation emails with QR codes will be delivered to selected attendees.
-        </p>
-        <hr style="border:none;border-top:1px solid rgba(255,255,255,0.07);margin:20px 0;" />
-        <p style="font-size:12px;color:rgba(255,255,255,0.25);">
-          Host: ${process.env.EMAIL_HOST ?? "—"} &nbsp;|&nbsp;
-          Port: ${process.env.EMAIL_PORT ?? "—"}
-        </p>
-      </div>
-    `.trim(),
-  });
+  try {
+    const fromAddress = process.env.EMAIL_FROM ?? process.env.EMAIL_USER ?? "";
+    const transport = getTransporter();
 
-  console.log(`✅ Test email sent to ${toEmail}`);
+    const info = await transport.sendMail({
+      from: `"${senderName}" <${fromAddress}>`,
+      to: toEmail,
+      replyTo: replyToEmail || undefined,
+      subject: "✅ BANDHILKI — SMTP Test Successful",
+      text: [
+        "BANDHILKI Email System — Test",
+        "=================================",
+        "",
+        "If you received this message, your SMTP configuration is working correctly.",
+        "",
+        "Configuration:",
+        `  Host : ${process.env.EMAIL_HOST ?? "not set"}`,
+        `  Port : ${process.env.EMAIL_PORT ?? "not set"}`,
+        `  User : ${process.env.EMAIL_USER ?? "not set"}`,
+        "",
+        "© BANDHILKI Events",
+      ].join("\n"),
+      html: `
+        <div style="font-family:Inter,system-ui,sans-serif;max-width:480px;margin:0 auto;background:#111;border-radius:16px;padding:32px;color:#e4e4e7;">
+          <p style="font-size:11px;letter-spacing:0.3em;text-transform:uppercase;color:rgba(239,68,68,0.7);margin-bottom:12px;">System Test</p>
+          <h2 style="font-size:24px;font-weight:800;color:#fff;margin-bottom:8px;">SMTP Working ✅</h2>
+          <p style="color:#a1a1aa;font-size:14px;line-height:1.7;">
+            Your BANDHILKI email delivery system is configured correctly.
+            Invitation emails with QR codes will be delivered to selected attendees.
+          </p>
+          <hr style="border:none;border-top:1px solid rgba(255,255,255,0.07);margin:20px 0;" />
+          <p style="font-size:12px;color:rgba(255,255,255,0.25);">
+            Host: ${process.env.EMAIL_HOST ?? "—"} &nbsp;|&nbsp;
+            Port: ${process.env.EMAIL_PORT ?? "—"}
+          </p>
+        </div>
+      `.trim(),
+    });
+
+    console.log(`✅ Test email sent to ${toEmail}`);
+    console.log(`Message ID: ${info.messageId}`);
+  } catch (error) {
+    console.error(`❌ Failed to send test email to ${toEmail}`);
+    console.error("Error details:", error);
+    throw error;
+  }
 }
 
 // ─── Graceful shutdown: drain pooled connections ──────────────────────────────

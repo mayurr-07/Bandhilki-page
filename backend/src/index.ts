@@ -8,9 +8,10 @@ import emailRoutes from "./routes/emailRoutes";
 import authRoutes from "./routes/authRoutes";
 import exportRoutes from "./routes/exportRoutes";
 import { requireAuth } from "./middleware/authMiddleware";
-import { closeMailTransporter } from "./services/mailService";
+import { closeMailTransporter, initMailService } from "./services/mailService";
 
 dotenv.config();
+initMailService();
 
 // ─── Environment Validation ──────────────────────────────────────────────────
 const requiredVars = ["DATABASE_URL", "JWT_SECRET"];

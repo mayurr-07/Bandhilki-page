@@ -22,40 +22,38 @@ let _transporter: Transporter | null = null;
 function getTransporter(): Transporter {
   if (_transporter) return _transporter;
 
-  const host = process.env.EMAIL_HOST;
+  console.log("[SMTP CONFIG]", {
+    host: process.env.EMAIL_HOST,
+    port: process.env.EMAIL_PORT,
+    userExists: !!process.env.EMAIL_USER,
+    passExists: !!process.env.EMAIL_PASS,
+  });
+
+  const host = process.env.EMAIL_HOST || "smtp-relay.brevo.com";
   const user = process.env.EMAIL_USER;
   const pass = process.env.EMAIL_PASS;
 
-  if (!host || !user || !pass) {
+  if (!user || !pass) {
     throw new Error(
-      "Email not configured. Set EMAIL_HOST, EMAIL_USER, EMAIL_PASS in server/.env"
+      "Email not configured. Set EMAIL_USER, EMAIL_PASS in server/.env"
     );
   }
 
   _transporter = nodemailer.createTransport({
-    host: process.env.EMAIL_HOST,
-    port: Number(process.env.EMAIL_PORT) || 587,
+    host,
+    port: Number(process.env.EMAIL_PORT || 587),
     secure: false,
-    requireTLS: true,
 
     auth: {
       user: process.env.EMAIL_USER,
       pass: process.env.EMAIL_PASS,
     },
 
-    pool: true,
-    maxConnections: 5,
-    maxMessages: 100,
-
-    connectionTimeout: 30000,
-    greetingTimeout: 30000,
-    socketTimeout: 30000,
-
     family: 4,
 
-    tls: {
-      rejectUnauthorized: false,
-    },
+    connectionTimeout: 10000,
+    greetingTimeout: 10000,
+    socketTimeout: 10000,
   } as any);
 
   // Add transporter.verify() at startup

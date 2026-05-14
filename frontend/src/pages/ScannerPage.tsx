@@ -235,14 +235,37 @@ export function ScannerPage() {
       console.log("[SCANNER] Camera started successfully");
       setCameraStatus("live");
 
-      // Diagnostic DOM check
-      setTimeout(() => {
-        console.log("[VIDEO QUALITY]", {
-          width: videoElement.videoWidth,
-          height: videoElement.videoHeight,
-          readyState: videoElement.readyState,
-          currentTime: videoElement.currentTime
-        });
+      // Mobile Video Compatibility Hack & Diagnostics
+      setTimeout(async () => {
+        if (videoElement) {
+          // Force attributes for mobile
+          videoElement.setAttribute("playsinline", "true");
+          videoElement.muted = true;
+          videoElement.autoplay = true;
+
+          try {
+            await videoElement.play();
+            console.log("[MOBILE VIDEO] play success");
+          } catch (err) {
+            console.error("[MOBILE VIDEO] play failed (autoplay policy?)", err);
+          }
+
+          console.log("[MOBILE VIDEO DIAGNOSTICS]", {
+            paused: videoElement.paused,
+            readyState: videoElement.readyState,
+            width: videoElement.videoWidth,
+            height: videoElement.videoHeight,
+            currentTime: videoElement.currentTime,
+            hasStream: !!videoElement.srcObject,
+          });
+
+          console.log("[VIDEO QUALITY]", {
+            width: videoElement.videoWidth,
+            height: videoElement.videoHeight,
+            readyState: videoElement.readyState,
+            currentTime: videoElement.currentTime
+          });
+        }
       }, 1500);
 
     } catch (err) {
@@ -420,9 +443,19 @@ export function ScannerPage() {
           display: block !important;
           width: 100% !important;
           height: 100% !important;
-          object-fit: contain !important;
+          object-fit: cover !important;
           border-radius: 28px;
-          border: 2px solid rgba(244, 63, 94, 0.4);
+          z-index: 10 !important;
+        }
+        #${SCANNER_ELEMENT_ID} video {
+          display: block !important;
+          visibility: visible !important;
+          opacity: 1 !important;
+          width: 100% !important;
+          height: 100% !important;
+          object-fit: cover !important;
+          background: #000 !important;
+          z-index: 999 !important;
         }
         #${SCANNER_ELEMENT_ID} canvas {
           display: none !important;
@@ -448,7 +481,7 @@ export function ScannerPage() {
           <div className="flex flex-col gap-6">
             {/* Camera viewport */}
             <div className="scanner-frame relative min-h-[400px] w-full overflow-hidden rounded-[32px] border border-rose-500/30 bg-black shadow-[0_0_60px_rgba(244,63,94,0.18)] sm:min-h-[500px] md:min-h-[600px] lg:min-h-[700px]">
-              <video id={SCANNER_ELEMENT_ID} playsInline muted />
+              <video id={SCANNER_ELEMENT_ID} autoPlay playsInline muted />
 
               {/* Overlays (Temporarily disabled for debugging) */}
               {/* <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_30%,rgba(0,0,0,0.6)_80%)]" /> */}

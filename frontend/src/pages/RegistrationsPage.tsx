@@ -154,7 +154,7 @@ export function RegistrationsPage() {
   const filtered = useMemo(() => {
     const q = search.toLowerCase();
     return users.filter((u) => {
-      const matchesQuery  = [u.name, u.mobile, u.email, u.city].join(" ").toLowerCase().includes(q);
+      const matchesQuery  = [u.name, u.mobile, u.email, u.city, u.organization].join(" ").toLowerCase().includes(q);
       const matchesCity   = city   === "all" || u.city   === city;
       const matchesStatus = status === "all" || u.status === status;
       return matchesQuery && matchesCity && matchesStatus;
@@ -440,6 +440,8 @@ export function RegistrationsPage() {
               <DetailField label="Email"            value={activeUser.email} />
               <DetailField label="Address"          value={activeUser.address ?? "Not Available"} />
               <DetailField label="City"             value={activeUser.city} />
+              <DetailField label="Organization"     value={activeUser.organization ?? "Not Available"} />
+              <DetailField label="Gender"           value={activeUser.gender ?? "Not Available"} />
               <DetailField label="Registration Date" value={activeUser.registeredAt} />
               <DetailField label="QR Generated"    value={activeUser.qrGenerated ? "Yes" : "No"} />
               <DetailField label="Email Sent"       value={activeUser.emailSent ? "Yes" : "No"} />

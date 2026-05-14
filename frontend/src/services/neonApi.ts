@@ -43,6 +43,8 @@ export async function fetchRegistrations(): Promise<NeonApiResponse> {
         mobile: String(item.mobile ?? ""),
         email: String(item.email ?? ""),
         city: String(item.city ?? ""),
+        organization: item.organization ? String(item.organization) : undefined,
+        gender: item.gender ? String(item.gender) : undefined,
         address: item.address ? String(item.address) : undefined,
         registeredAt: String(item.registered_at ?? item.registeredAt ?? new Date().toISOString()),
         status: validateStatus(item.status),

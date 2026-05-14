@@ -268,6 +268,9 @@ export function DashboardPage() {
       const res = await apiFetch<{ imported: number; duplicates: number; totalRows: number }>("/sync/google", { method: "POST" });
       if (res.success && res.data) {
         showToast(`Sync successful: ${res.data.imported} new, ${res.data.duplicates} duplicates.`, "success");
+        // FIX: Instant frontend reflection
+        const fetchUsers = useBandhilkiStore.getState().fetchUsers;
+        void fetchUsers();
       } else {
         showToast(res.message || "Sync failed", "error");
       }
@@ -375,6 +378,8 @@ export function DashboardPage() {
               <DetailField label="Email" value={activeUser.email} />
               <DetailField label="Address" value={activeUser.address ?? "Not Available"} />
               <DetailField label="City" value={activeUser.city} />
+              <DetailField label="Organization" value={activeUser.organization ?? "Not Available"} />
+              <DetailField label="Gender" value={activeUser.gender ?? "Not Available"} />
               <DetailField label="Registration Date" value={activeUser.registeredAt} />
               <DetailField label="QR Generated" value={activeUser.qrGenerated ? "Yes" : "No"} />
               <DetailField label="Email Sent" value={activeUser.emailSent ? "Yes" : "No"} />

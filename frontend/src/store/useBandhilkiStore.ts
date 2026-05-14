@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { apiFetch, mapApiUser } from "../services/api";
+import { fetchRegistrations } from "../services/neonApi";
 import type {
   ActivityItem,
   AdminProfile,
@@ -321,6 +322,7 @@ interface BandhilkiState {
   saveSettings: () => void;
   sendTestEmail: (email: string) => Promise<boolean>;
   setUsers: (users: BandhilkiUser[]) => void;
+  fetchUsers: () => Promise<void>;
   showToast: ((message: string, type?: "success" | "error" | "warning") => void) | null;
 }
 
@@ -613,6 +615,16 @@ export const useBandhilkiStore = create<BandhilkiState>()(
         }
       },
       setUsers: (users) => set({ users }),
+      fetchUsers: async () => {
+        try {
+          const res = await fetchRegistrations();
+          if (res.success && res.data) {
+            set({ users: res.data });
+          }
+        } catch (error) {
+          console.error("[fetchUsers] Failed:", error);
+        }
+      },
       showToast: null, // Will be set by component
     }),
     {

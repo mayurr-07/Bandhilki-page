@@ -12,14 +12,20 @@ router.post("/google", async (_req, res) => {
     const stats = await syncGoogleSheet();
     res.json({
       success: true,
-      message: "Sync completed successfully",
+      message: stats.message || "Sync completed",
       data: stats
     });
   } catch (error: any) {
     console.error("[ROUTE] Sync Error:", error);
     res.status(500).json({ 
       success: false, 
-      message: error.message || "Internal server error during sync" 
+      message: error.message || "Internal server error during sync",
+      data: {
+        imported: 0,
+        duplicates: 0,
+        failed: 0,
+        totalRows: 0
+      }
     });
   }
 });

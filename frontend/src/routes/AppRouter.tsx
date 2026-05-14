@@ -9,6 +9,7 @@ import { WaitingPage } from "../pages/WaitingPage";
 import { PresentPage } from "../pages/PresentPage";
 import { ScannerPage } from "../pages/ScannerPage";
 import { SettingsPage } from "../pages/SettingsPage";
+import { CameraDebugPage } from "../pages/CameraDebugPage";
 import { RequireAuth } from "../components/RequireAuth";
 import { useRealtimeRegistrations } from "../hooks/useRealtimeRegistrations";
 import { useAuthStore } from "../store/useAuthStore";
@@ -43,6 +44,7 @@ export function AppRouter() {
         <Route path="/present"       element={<RequireAuth><PresentPage /></RequireAuth>} />
         <Route path="/scanner"       element={<RequireAuth><ScannerPage /></RequireAuth>} />
         <Route path="/settings"      element={<RequireAuth><SettingsPage /></RequireAuth>} />
+        <Route path="/camera-debug"  element={<CameraDebugPage />} />
 
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

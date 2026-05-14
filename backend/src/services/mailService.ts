@@ -3,7 +3,7 @@ import PDFDocument from "pdfkit";
 
 // ─── Brevo API Client Initialization ──────────────────────────────────────────
 const apiInstance = new Brevo.TransactionalEmailsApi();
-apiInstance.setApiKey(Brevo.TransactionalEmailsApiApiKeys.apiKey, process.env.BREVO_API_KEY!);
+
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 export interface InvitationEmailOptions {
@@ -355,8 +355,20 @@ function buildPdfAttachment(name: string, qrToken: string, qrBuffer: Buffer): Pr
  * Brevo API is stateless, no init needed.
  */
 export function initMailService(): void {
+  const apiKey = process.env.BREVO_API_KEY;
+
+  if (!apiKey) {
+    console.warn("⚠️ BREVO_API_KEY is missing during mail service initialization");
+  } else {
+    apiInstance.setApiKey(
+      Brevo.TransactionalEmailsApiApiKeys.apiKey,
+      apiKey
+    );
+  }
+
   console.log("✅ Brevo API mail service initialized");
 }
+
 
 /**
  * Empty stub for backward compatibility.

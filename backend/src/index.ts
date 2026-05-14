@@ -1,6 +1,8 @@
+import dotenv from "dotenv";
+dotenv.config();
+
 import express from "express";
 import cors from "cors";
-import dotenv from "dotenv";
 import registrationRoutes from "./routes/registrationRoutes";
 import userRoutes from "./routes/userRoutes";
 import scannerRoutes from "./routes/scannerRoutes";
@@ -10,8 +12,8 @@ import exportRoutes from "./routes/exportRoutes";
 import { requireAuth } from "./middleware/authMiddleware";
 import { closeMailTransporter, initMailService } from "./services/mailService";
 
-dotenv.config();
 initMailService();
+
 
 // ─── Environment Validation ──────────────────────────────────────────────────
 const requiredVars = ["DATABASE_URL", "JWT_SECRET"];

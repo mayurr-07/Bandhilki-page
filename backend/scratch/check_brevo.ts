@@ -1,8 +1,14 @@
 import * as Brevo from '@getbrevo/brevo';
 
-const sendSmtpEmail = new Brevo.SendSmtpEmail();
-console.log('Properties:', Object.getOwnPropertyNames(sendSmtpEmail));
-console.log('Constructor:', sendSmtpEmail.constructor.name);
+console.log('Brevo Exports:', Object.keys(Brevo));
 
-const attachment = new Brevo.SendSmtpEmailAttachment();
-console.log('Attachment Properties:', Object.getOwnPropertyNames(attachment));
+const sendSmtpEmail = new Brevo.SendSmtpEmail();
+console.log('SendSmtpEmail instance properties:', Object.getOwnPropertyNames(sendSmtpEmail));
+
+// In V3, attachments are typically plain objects in an array
+const attachment = {
+  content: Buffer.from('test content').toString('base64'),
+  name: 'test.txt'
+};
+console.log('Test attachment object:', attachment);
+

@@ -13,7 +13,6 @@ export async function syncGoogleSheet() {
   const spreadsheetId = process.env.GOOGLE_SHEET_ID;
   const clientEmail = process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL;
   const privateKey = process.env.GOOGLE_PRIVATE_KEY?.replace(/\\n/g, "\n");
-  const sheetName = process.env.GOOGLE_SHEET_NAME || "Form Responses 1";
 
   if (!spreadsheetId || !clientEmail || !privateKey) {
     throw new Error("Missing Google Sheets configuration in environment variables");
@@ -29,17 +28,31 @@ export async function syncGoogleSheet() {
 
   const sheets = google.sheets({ version: "v4", auth });
   
-  console.log(`[SYNC] Fetching rows from ${sheetName}...`);
+  // ─── Dynamic Sheet Discovery ───
+  console.log("[GOOGLE_SYNC] Fetching spreadsheet metadata...");
+  const spreadsheet = await sheets.spreadsheets.get({ spreadsheetId });
+  const sheetTitle = spreadsheet.data.sheets?.[0]?.properties?.title;
+
+  if (!sheetTitle) {
+    throw new Error("Could not find any sheets in the spreadsheet");
+  }
+
+  console.log(`[GOOGLE_SYNC] Using sheet: ${sheetTitle}`);
   
   const response = await sheets.spreadsheets.values.get({
     spreadsheetId,
-    range: `${sheetName}!A2:G`, // Adjust columns based on actual form structure
+    range: `${sheetTitle}!A:G`, 
   });
 
-  const rows = response.data.values;
-  if (!rows || rows.length === 0) {
-    console.log("[SYNC] No new rows found in Google Sheet.");
-    return { imported: 0, duplicates: 0, totalRows: 0 };
+  const allRows = response.data.values || [];
+  console.log(`[GOOGLE_SYNC] Total rows found: ${allRows.length}`);
+
+  // Skip header row programmatically
+  const rows = allRows.length > 1 ? allRows.slice(1) : [];
+
+  if (rows.length === 0) {
+    console.log("[GOOGLE_SYNC] No new registrations found (excluding header).");
+    return { imported: 0, duplicates: 0, totalRows: allRows.length };
   }
 
   let imported = 0;
@@ -84,7 +97,7 @@ export async function syncGoogleSheet() {
     }
   }
 
-  console.log(`[SYNC] Completed: ${imported} imported, ${duplicates} duplicates skipped.`);
+  console.log(`[GOOGLE_SYNC] Completed: ${imported} imported, ${duplicates} duplicates skipped.`);
   
   return {
     success: true,

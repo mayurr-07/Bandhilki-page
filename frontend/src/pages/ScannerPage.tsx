@@ -1,30 +1,25 @@
-import { Html5Qrcode, type Html5QrcodeCameraScanConfig } from "html5-qrcode";
-import { AnimatePresence, motion } from "framer-motion";
+import { BrowserQRCodeReader, IScannerControls } from "@zxing/browser";
+import { motion } from "framer-motion";
 import {
   AlertTriangle,
   Camera,
   CheckCircle2,
   Clock3,
   Download,
-  Radio,
   RefreshCcw,
   ScanLine,
   ShieldAlert,
-  ShieldCheck,
-  UserRoundSearch,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  ActivitySummaryCard,
   AnalyticsCard,
   PremiumButton,
-  ScannerCard,
   StatusBadge,
 } from "../components/BandhilkiUI";
 import { DashboardLayout } from "../layouts/DashboardLayout";
 import { useBandhilkiStore } from "../store/useBandhilkiStore";
-import { apiFetch, mapApiUser } from "../services/api";
-import type { BandhilkiUser, ScannerState } from "../types";
+import { apiFetch } from "../services/api";
+import type { ScannerState } from "../types";
 import { cn } from "../utils/cn";
 
 // ─── Constants ────────────────────────────────────────────────────────────────
@@ -33,15 +28,7 @@ const AUTO_RESET_DELAY = 3000;
 
 
 type CameraStatus = "starting" | "live" | "permission-denied" | "unavailable" | "in-use" | "error";
-type ScanHistoryStatus = Exclude<ScannerState, "ready">;
 
-interface ScanHistoryItem {
-  id: string;
-  name: string;
-  time: string;
-  status: ScanHistoryStatus;
-  message: string;
-}
 
 interface VerifyResponse {
   success: boolean;
@@ -57,19 +44,19 @@ async function verifyQrPayload(rawText: string): Promise<VerifyResponse> {
   try {
     const parsed = JSON.parse(rawText) as { type?: string; token?: string };
     if (parsed.type === "BANDHILKI_ENTRY" && parsed.token) {
-      // Send the raw token directly — single-field, indexed lookup
+      console.log("[SCANNER] Parsed BANDHILKI_ENTRY payload, token:", parsed.token);
       body = { token: parsed.token };
     } else {
-      // Unknown JSON, send as raw payload for backend fallback
+      console.log("[SCANNER] Unknown JSON format, sending as raw payload");
       body = { payload: rawText };
     }
   } catch {
-    // Plain text → treat the whole string as a token
+    console.log("[SCANNER] Plain text QR, treating as raw token");
     body = { token: rawText.trim() };
   }
 
   const endpoint = "token" in body ? "/scanner/verify" : "/scanner/verify-payload";
-  console.log("[SCANNER VERIFY REQUEST]", body);
+  console.log("[SCANNER] Calling", endpoint, "with body:", body);
 
   const response = await apiFetch<VerifyResponse>(
     endpoint,
@@ -79,17 +66,29 @@ async function verifyQrPayload(rawText: string): Promise<VerifyResponse> {
     }
   );
 
-  console.log("[SCANNER RESPONSE]", response);
-  // apiFetch returns ApiResponse which we assert to VerifyResponse since it contains the exact fields
-  return response as unknown as VerifyResponse;
+  console.log("[SCANNER] Raw apiFetch response:", response);
+  console.log("[VERIFY] response", response);
+
+  // Backend returns { success, scannerState, message, user } as a flat object.
+  // apiFetch wraps it as ApiResponse<T> = { success, message?, data? }.
+  // The scanner-specific fields (scannerState, user) are on the response directly
+  // because the backend doesn't use the { data: ... } wrapper for scanner endpoints.
+  const result = response as unknown as VerifyResponse;
+
+  // Fallback: if scannerState ended up inside .data (future-proofing)
+  if (!result.scannerState && response.data) {
+    const inner = response.data as VerifyResponse;
+    console.log("[SCANNER] scannerState found inside .data, unwrapping", inner);
+    return inner;
+  }
+
+  console.log("[SCANNER] Verify result:", { state: result.scannerState, message: result.message, hasUser: !!result.user });
+  return result;
 }
 
 export function ScannerPage() {
   // ─── Store ───────────────────────────────────────────────────────────────
-  const allUsers   = useBandhilkiStore((s) => s.users);
-  const setUsers   = useBandhilkiStore((s) => s.setUsers);
   const scannerState    = useBandhilkiStore((s) => s.scannerState);
-  const lastScanned     = useBandhilkiStore((s) => s.lastScanned);
   const setScannerState = useBandhilkiStore((s) => s.setScannerState);
   const duplicateScanCooldown = useBandhilkiStore((s) => s.settings.scanner.duplicateScanCooldown);
 
@@ -97,16 +96,19 @@ export function ScannerPage() {
   cooldownRef.current = duplicateScanCooldown;
 
   // ─── Refs ────────────────────────────────────────────────────────────────
-  const scannerRef       = useRef<Html5Qrcode | null>(null);
+  const scannerRef       = useRef<BrowserQRCodeReader | null>(null);
+  const controlsRef      = useRef<IScannerControls | null>(null);
   const resetTimerRef    = useRef<number | null>(null);
   const lastProcessedRef = useRef<{ value: string; time: number } | null>(null);
   const isStartingRef    = useRef(false);
-  const isVerifyingRef   = useRef(false); // guard against parallel verify calls
+  const isStoppingRef    = useRef(false); // NEW: hard stop lock
+  const verifyingQrsRef  = useRef<Set<string>>(new Set()); // Track in-flight verifications per QR
+  const onScanSuccessRef = useRef<(decodedText: string) => void>(() => {}); // stable ref for callback
+  const hasMountedRef    = useRef(false); // guard against double-init in StrictMode
+  const isMountedRef     = useRef(false); // track actual mount state
+  console.log("[SCANNER] Component render");
 
-  // ─── State ───────────────────────────────────────────────────────────────
   const [cameraStatus, setCameraStatus] = useState<CameraStatus>("starting");
-  const [scanHistory, setScanHistory]   = useState<ScanHistoryItem[]>([]);
-  const [sessionDisplayUser, setSessionDisplayUser] = useState<BandhilkiUser | null>(null);
 
   // ─── Audio Refs ──────────────────────────────────────────────────────────
   const successAudioRef = useRef<HTMLAudioElement | null>(null);
@@ -128,69 +130,140 @@ export function ScannerPage() {
     void audio.play().catch((err) => console.warn("[AUDIO PLAYBACK BLOCKED]", err));
   }, [scannerSettings]);
 
-  // ─── Metrics (derived from live store) ───────────────────────────────────
-  const metrics = useMemo(() => {
-    const present  = allUsers.filter((u) => u.status === "present").length;
-    const selected = allUsers.filter((u) => u.status === "selected").length;
-    return {
-      present,
-      selected,
-      attendanceRate: selected > 0 ? ((present / selected) * 100).toFixed(1) : "0.0",
-      totalScans: scanHistory.length,
-      successRate:
-        scanHistory.length > 0
-          ? ((scanHistory.filter((h) => h.status === "success").length / scanHistory.length) * 100).toFixed(1)
-          : "0.0",
-    };
-  }, [allUsers, scanHistory]);
+
 
   // ─── Scanner controls ─────────────────────────────────────────────────────
   const stopScanner = useCallback(async () => {
-    if (scannerRef.current) {
+    if (isStoppingRef.current) {
+      console.log("[SCANNER] stopScanner skipped — already stopping");
+      return;
+    }
+
+    if (controlsRef.current) {
+      isStoppingRef.current = true;
+      console.log("[SCANNER] stopScanner called");
       try {
-        if (scannerRef.current.isScanning) await scannerRef.current.stop();
-        scannerRef.current.clear();
+        controlsRef.current.stop();
+        console.log("[SCANNER] Active stream stopped.");
       } catch (e) {
-        console.warn("Scanner stop/clear failed", e);
+        console.warn("[SCANNER] stop failed:", e);
       } finally {
-        scannerRef.current = null;
+        controlsRef.current = null;
+        isStoppingRef.current = false;
       }
     }
   }, []);
 
   const startScanner = useCallback(async () => {
-    if (isStartingRef.current) return;
+    if (isStartingRef.current || isStoppingRef.current) {
+      console.log("[SCANNER] startScanner skipped — transition in progress", { starting: isStartingRef.current, stopping: isStoppingRef.current });
+      return;
+    }
+    
     isStartingRef.current = true;
-    await stopScanner();
-
-    const scanner = new Html5Qrcode(SCANNER_ELEMENT_ID);
-    scannerRef.current = scanner;
-    const config: Html5QrcodeCameraScanConfig = {
-      fps: 10,
-      qrbox: { width: 280, height: 280 },
-      aspectRatio: 1.0,
-      disableFlip: false,
-    };
-    setCameraStatus("starting");
+    console.log("[SCANNER] startScanner called");
 
     try {
-      await scanner.start({ facingMode: "environment" }, config, onScanSuccess, undefined);
+      await stopScanner();
+      
+      // Safety delay for hardware release
+      await new Promise(r => setTimeout(r, 200));
+
+      if (!isMountedRef.current) {
+        console.log("[SCANNER] startScanner aborted — component unmounted");
+        return;
+      }
+
+      const videoElement = document.getElementById(SCANNER_ELEMENT_ID) as HTMLVideoElement;
+      if (!videoElement) {
+        console.error("[SCANNER] Video element not found in DOM:", SCANNER_ELEMENT_ID);
+        return;
+      }
+
+      console.log("[SCANNER] Initializing BrowserQRCodeReader (QR ONLY)");
+      const scanner = new BrowserQRCodeReader(undefined, { 
+        delayBetweenScanAttempts: 50,
+        delayBetweenScanSuccess: 500
+      });
+      scannerRef.current = scanner;
+
+      setCameraStatus("starting");
+
+      // Detect devices
+      const videoInputDevices = await BrowserQRCodeReader.listVideoInputDevices();
+      console.log("[SCANNER] Available devices:", videoInputDevices.length);
+
+      if (videoInputDevices.length === 0) {
+        setCameraStatus("unavailable");
+        return;
+      }
+
+      const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+      let selectedDevice = videoInputDevices[0];
+
+      if (isMobile) {
+        // Find back camera
+        selectedDevice = videoInputDevices.find(d => /back|rear|environment/i.test(d.label)) || videoInputDevices[0];
+      }
+
+      console.log("[SCANNER] Starting with device:", selectedDevice.label);
+
+      const constraints: MediaStreamConstraints = {
+        video: {
+          deviceId: selectedDevice.deviceId,
+          width: { ideal: 1280 },
+          height: { ideal: 720 },
+          facingMode: isMobile ? { exact: "environment" } : "user"
+        }
+      };
+
+      const controls = await scanner.decodeFromConstraints(
+        constraints,
+        videoElement,
+        (result, error) => {
+          if (result) {
+            onScanSuccessRef.current(result.getText());
+          }
+          if (error && !(error.name === "NotFoundException")) {
+            // Log only non-routine errors
+            if (Math.random() < 0.01) console.log("[SCAN ERROR]", error);
+          }
+        }
+      );
+
+      controlsRef.current = controls;
+      console.log("[SCANNER] Camera started successfully");
       setCameraStatus("live");
+
+      // Diagnostic DOM check
+      setTimeout(() => {
+        console.log("[VIDEO QUALITY]", {
+          width: videoElement.videoWidth,
+          height: videoElement.videoHeight,
+          readyState: videoElement.readyState,
+          currentTime: videoElement.currentTime
+        });
+      }, 1500);
+
     } catch (err) {
-      const msg = String(err).toLowerCase();
-      if (msg.includes("notallowed") || msg.includes("permission")) setCameraStatus("permission-denied");
-      else if (msg.includes("notfound") || msg.includes("no camera")) setCameraStatus("unavailable");
-      else if (msg.includes("in use") || msg.includes("active")) setCameraStatus("in-use");
-      else setCameraStatus("error");
+      console.error("[SCANNER] Critical start error:", err);
+      setCameraStatus("error");
     } finally {
       isStartingRef.current = false;
     }
   }, [stopScanner]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ─── Core scan handler — backend authoritative ───────────────────────────
+  // NOTE: We use a ref-based pattern to avoid stale closures.
+  // The actual handler is defined here and synced to onScanSuccessRef,
+  // while startScanner passes a stable wrapper to Html5Qrcode.start().
   const onScanSuccess = useCallback(
     async (decodedText: string) => {
-      console.log("[SCANNER RAW]", decodedText);
+      console.log("[SCAN SUCCESS]", decodedText);
+      console.log("[SCAN] QR detected:", decodedText);
+      console.log("[SCAN] callback fired");
+      console.log("[SCAN RAW]", decodedText);
+      
       const rawValue = decodedText.trim();
       const now = Date.now();
 
@@ -198,31 +271,43 @@ export function ScannerPage() {
       if (
         lastProcessedRef.current?.value === rawValue &&
         now - lastProcessedRef.current.time < cooldownRef.current
-      ) return;
+      ) {
+        console.log("[SCANNER] Skipped — cooldown active for this QR");
+        return;
+      }
       lastProcessedRef.current = { value: rawValue, time: now };
 
-      // Guard against parallel verify calls
-      if (isVerifyingRef.current) return;
-      isVerifyingRef.current = true;
+      // Guard against parallel verify calls for the EXACT same QR
+      if (verifyingQrsRef.current.has(rawValue)) {
+        console.log("[SCANNER] Skipped — this QR is already in-flight");
+        return;
+      }
+      verifyingQrsRef.current.add(rawValue);
 
       if (resetTimerRef.current) {
         window.clearTimeout(resetTimerRef.current);
         resetTimerRef.current = null;
       }
 
-      const timeStr = new Date().toLocaleTimeString([], {
-        hour: "2-digit", minute: "2-digit", second: "2-digit",
-      });
+
 
       try {
+        console.log("[SCANNER] Calling verifyQrPayload...");
+        console.log("[VERIFY] sending request");
+        console.log("[VERIFY] payload", rawValue);
         const response = await verifyQrPayload(rawValue);
         const { scannerState: state, message, user: rawUser } = response;
 
-        const user = rawUser ? mapApiUser(rawUser) : null;
+        console.log("[SCANNER] Verify result — state:", state, "message:", message, "hasUser:", !!rawUser);
+
+        if (!state) {
+          console.error("[SCANNER] WARNING: scannerState is undefined/null in response!", response);
+        }
+
+
 
         // Update scanner state for UI feedback
-        setScannerState(state);
-        setSessionDisplayUser(user);
+        setScannerState(state ?? "invalid");
 
         // Sound Feedback
         if (state === "success") {
@@ -232,23 +317,24 @@ export function ScannerPage() {
         }
 
         // If success — sync the user's updated status into the global store
-        if (state === "success" && user) {
-          setUsers(allUsers.map((u) => (u.id === user.id ? user : u)));
+        // Use functional updater to avoid stale closure on allUsers
+        if (state === "success" && rawUser) {
+          console.log("[SCANNER] Updating user store — marking attendee as present");
+          useBandhilkiStore.setState((prev) => ({
+            users: prev.users.map((u) => (u.id === (rawUser as any).id ? { ...u, status: "present" } : u)),
+            lastScanned: rawUser as any,
+          }));
         }
 
-        addHistory({
-          name: user?.name ?? "Unknown QR",
-          time: timeStr,
-          status: state === "ready" ? "invalid" : state,
-          message,
-        });
+
+        verifyingQrsRef.current.delete(rawValue);
       } catch (err) {
-        console.error("[SCANNER ERROR]", err);
+        console.error("[SCANNER] Verify error:", err);
+        console.error("[VERIFY ERROR]", err);
         setScannerState("invalid");
         playScannerSound("error");
-        addHistory({ name: "Error", time: timeStr, status: "invalid", message: "Network error — retry" });
       } finally {
-        isVerifyingRef.current = false;
+        verifyingQrsRef.current.delete(rawValue);
       }
 
       resetTimerRef.current = window.setTimeout(() => {
@@ -256,26 +342,41 @@ export function ScannerPage() {
         resetTimerRef.current = null;
       }, AUTO_RESET_DELAY);
     },
-    [allUsers, setUsers, setScannerState]
+    [setScannerState, playScannerSound] // removed allUsers/setUsers — using direct store access instead
   );
 
-  const addHistory = (item: Omit<ScanHistoryItem, "id">) => {
-    setScanHistory((prev) =>
-      [{ ...item, id: `${Date.now()}-${Math.random()}` }, ...prev].slice(0, 10)
-    );
-  };
+  // Keep the ref in sync so the stable callback wrapper always calls the latest handler
+  onScanSuccessRef.current = onScanSuccess;
+
+
 
   // ─── Lifecycle ────────────────────────────────────────────────────────────
   useEffect(() => {
+    console.log("[SCANNER] Mount Effect running");
+    isMountedRef.current = true;
+
+    if (hasMountedRef.current) {
+      console.log("[SCANNER] Blocked re-initialization (Strict Mode or Re-render)");
+      return;
+    }
+    hasMountedRef.current = true;
+
     // Preload sounds
     successAudioRef.current = new Audio("/sounds/success.wav");
-    successAudioRef.current.preload = "auto";
-    errorAudioRef.current = new Audio("/sounds/error.wav");
-    errorAudioRef.current.preload = "auto";
+    errorAudioRef.current   = new Audio("/sounds/error.wav");
 
     setScannerState("ready");
-    startScanner();
+    void startScanner();
+
     return () => {
+      isMountedRef.current = false;
+      // We only stop if we are actually unmounting for real (not StrictMode dev double-fire)
+      // but in production, we always stop. In dev, hasMountedRef.current = false
+      // would allow re-init, but we want to prevent rapid stop/start.
+      
+      // Let's keep it simple: always stop on unmount, but the locks in start/stop
+      // will prevent the race condition.
+      console.log("[SCANNER] Unmount Cleanup running");
       void stopScanner();
       if (resetTimerRef.current) window.clearTimeout(resetTimerRef.current);
     };
@@ -303,43 +404,56 @@ export function ScannerPage() {
     return stateMap[scannerState];
   }, [cameraStatus, scannerState]);
 
-  const rightPanelStats = useMemo(
-    () => [
-      { label: "Today Present", value: String(metrics.present) },
-      { label: "Total Scans",   value: String(metrics.totalScans) },
-      { label: "Success Rate",  value: `${metrics.successRate}%` },
-    ],
-    [metrics]
-  );
 
-  const activeDisplayUser =
-    scannerState === "ready" ? (lastScanned ?? sessionDisplayUser) : sessionDisplayUser;
 
   return (
     <DashboardLayout
       title="Scanner"
       subtitle="Backend-verified QR entry — production-grade, token-based attendance."
-      rightPanel={<ScannerCard scannerState={scannerState} lastScanned={activeDisplayUser} stats={rightPanelStats} />}
     >
       <style>{`
-        #${SCANNER_ELEMENT_ID} video, #${SCANNER_ELEMENT_ID} canvas {
-          width: 100% !important; height: 100% !important; border-radius: 28px; object-fit: cover;
+        #${SCANNER_ELEMENT_ID} { 
+          position: absolute !important; 
+          inset: 0 !important; 
+          overflow: hidden !important; 
+          background: #000 !important;
+          display: block !important;
+          width: 100% !important;
+          height: 100% !important;
+          object-fit: contain !important;
+          border-radius: 28px;
+          border: 2px solid rgba(244, 63, 94, 0.4);
         }
-        #${SCANNER_ELEMENT_ID} { position: absolute !important; inset: 0; overflow: hidden; background: #000; }
-        #${SCANNER_ELEMENT_ID} > div { display: none !important; }
+        #${SCANNER_ELEMENT_ID} canvas {
+          display: none !important;
+        }
+        /* Ensure library-generated containers don't collapse or hide the video */
+        #${SCANNER_ELEMENT_ID} > div,
+        #${SCANNER_ELEMENT_ID} > div > div {
+          width: 100% !important;
+          height: 100% !important;
+          display: block !important;
+        }
+        /* Hide library controls exclusively */
+        #${SCANNER_ELEMENT_ID} img[alt="Camera menu"], 
+        #${SCANNER_ELEMENT_ID} button,
+        #${SCANNER_ELEMENT_ID} #reader__dashboard_section { 
+          display: none !important; 
+          visibility: hidden !important;
+        }
       `}</style>
 
-      <div className="grid gap-5 xl:grid-cols-[1.1fr_0.9fr] 2xl:grid-cols-[1.2fr_0.8fr]">
-        <AnalyticsCard title="Live Scanner" subtitle="Event Mode: Backend-verified token entry." className="flex-1">
-          <div className="flex flex-col gap-5 lg:grid lg:grid-cols-[1fr_300px] lg:items-start lg:gap-6 xl:grid-cols-[1fr_320px]">
+      <div className="flex flex-col gap-5 max-w-5xl mx-auto">
+        <AnalyticsCard title="Live Scanner" subtitle="Event Mode: Backend-verified token entry." className="w-full">
+          <div className="flex flex-col gap-6">
             {/* Camera viewport */}
-            <div className="scanner-frame relative min-h-[340px] flex-1 overflow-hidden rounded-[32px] border border-rose-500/30 bg-black shadow-[0_0_50px_rgba(244,63,94,0.14)] sm:min-h-[440px] md:min-h-[480px]">
-              <div id={SCANNER_ELEMENT_ID} />
+            <div className="scanner-frame relative min-h-[400px] w-full overflow-hidden rounded-[32px] border border-rose-500/30 bg-black shadow-[0_0_60px_rgba(244,63,94,0.18)] sm:min-h-[500px] md:min-h-[600px] lg:min-h-[700px]">
+              <video id={SCANNER_ELEMENT_ID} playsInline muted />
 
-              {/* Overlays */}
-              <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_30%,rgba(0,0,0,0.6)_80%)]" />
+              {/* Overlays (Temporarily disabled for debugging) */}
+              {/* <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_30%,rgba(0,0,0,0.6)_80%)]" /> */}
               <div className="pointer-events-none absolute inset-8 sm:inset-10 rounded-[28px] border border-dashed border-white/20" />
-              <div className="scanner-sweep pointer-events-none absolute left-10 right-10 top-1/2 h-px bg-gradient-to-r from-transparent via-rose-400 to-transparent opacity-90 shadow-[0_0_20px_rgba(251,113,133,0.8)] sm:left-14 sm:right-14" />
+              {/* <div className="scanner-sweep pointer-events-none absolute left-10 right-10 top-1/2 h-px bg-gradient-to-r from-transparent via-rose-400 to-transparent opacity-90 shadow-[0_0_20px_rgba(251,113,133,0.8)] sm:left-14 sm:right-14" /> */}
 
               {/* Status badge + refresh */}
               <div className="absolute right-4 top-4 z-10 flex flex-col items-end gap-2 sm:right-6 sm:top-6">
@@ -385,114 +499,20 @@ export function ScannerPage() {
               </div>
             </div>
 
-            {/* Right column stats (Visible on tablet/desktop, stacked on mobile) */}
-            <div className="grid grid-cols-2 gap-4 lg:flex lg:w-full lg:flex-col xl:grid-cols-1">
-              <ActivitySummaryCard icon={<ShieldCheck className="h-5 w-5" />} title="Pool" value={String(metrics.selected)} caption="Approved Attendees" />
-              <ActivitySummaryCard icon={<CheckCircle2 className="h-5 w-5" />} title="Rate" value={`${metrics.attendanceRate}%`} caption="Entry Progress" />
-              <div className="hidden xl:block">
-                <ActivitySummaryCard icon={<Radio className="h-5 w-5" />} title="Sync" value="Live" caption="Auth Secured" />
+            {/* Scanner Helper / Action Footer */}
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-4 rounded-[28px] border border-white/8 bg-white/[0.03] p-5 sm:p-6">
+              <div className="flex-1">
+                <p className="text-[10px] font-black uppercase tracking-widest text-zinc-500">Scanner Assistant</p>
+                <p className="mt-1 text-xs text-zinc-400">Point your camera at the QR code. If the feed freezes, use the reset button.</p>
               </div>
-              <div className="col-span-2 rounded-[28px] border border-white/8 bg-white/[0.03] p-4 sm:p-5 lg:col-span-1">
-                <p className="text-[10px] font-black uppercase tracking-widest text-zinc-500">Scanner Helper</p>
-                <p className="mt-2 text-xs text-zinc-400">Staff: If camera freezes, tap restart below.</p>
-                <PremiumButton variant="outline" size="sm" className="mt-4 w-full" onClick={() => void startScanner()}>Restart Scanner</PremiumButton>
+              <div className="flex gap-3 w-full sm:w-auto">
+                <PremiumButton variant="outline" size="sm" className="flex-1 sm:flex-none px-8" onClick={() => void startScanner()}>Restart Scanner</PremiumButton>
               </div>
             </div>
           </div>
         </AnalyticsCard>
-
-        {/* Right column (History & Profile) */}
-        <div className="flex flex-col gap-5">
-          {/* Attendee profile */}
-          <AnalyticsCard title="Attendee Profile" subtitle="Identity sync from token.">
-            <AnimatePresence mode="wait">
-              {activeDisplayUser ? (
-                <motion.div
-                  key={activeDisplayUser.id}
-                  initial={{ opacity: 0, scale: 0.98 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  exit={{ opacity: 0, scale: 0.98 }}
-                  className="space-y-4"
-                >
-                  <div className="rounded-[28px] border border-white/8 bg-white/[0.03] p-4 sm:p-5">
-                    <div className="flex items-center gap-4">
-                      <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-rose-500 to-fuchsia-600 text-lg font-bold text-white shadow-lg sm:h-16 sm:w-16 sm:rounded-[24px]">
-                        {activeDisplayUser.avatar || "U"}
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center justify-between gap-2">
-                          <p className="truncate text-lg font-bold text-white sm:text-xl">{activeDisplayUser.name}</p>
-                          <StatusBadge status={activeDisplayUser.status} />
-                        </div>
-                        <p className="truncate text-xs text-zinc-500 sm:text-sm">{activeDisplayUser.email || "No email provided"}</p>
-                      </div>
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-2 gap-3 sm:gap-4">
-                    <DetailTile label="Mobile"     value={activeDisplayUser.mobile || "N/A"} />
-                    <DetailTile label="City"       value={activeDisplayUser.city || "Unknown"} />
-                    <DetailTile label="Entry"      value={activeDisplayUser.scanTime || "Pending"} />
-                    <DetailTile label="Selection"  value={activeDisplayUser.status === "present" ? "Verified" : "Selected"} />
-                  </div>
-                </motion.div>
-              ) : (
-                <div className="rounded-[28px] border border-white/8 bg-white/[0.03] py-12 text-center text-zinc-500 sm:py-16">
-                  <UserRoundSearch className="mx-auto h-8 w-8 opacity-20 sm:h-10 sm:w-10" />
-                  <p className="mt-4 text-xs sm:text-sm">Scan an authorised QR code.</p>
-                </div>
-              )}
-            </AnimatePresence>
-          </AnalyticsCard>
-
-          {/* Scan history log */}
-          <AnalyticsCard title="Session Logs" subtitle="Last 10 scans." className="flex-1">
-            <div className="max-h-[240px] space-y-2.5 overflow-y-auto pr-1 custom-scrollbar sm:max-h-[300px]">
-              {scanHistory.length > 0 ? (
-                scanHistory.map((item) => (
-                  <div
-                    key={item.id}
-                    className={cn(
-                      "flex items-center justify-between rounded-2xl border p-3.5",
-                      item.status === "success"   ? "border-emerald-500/20 bg-emerald-500/5" :
-                      item.status === "duplicate" ? "border-amber-500/20 bg-amber-500/5" :
-                                                     "border-rose-500/20 bg-rose-500/5"
-                    )}
-                  >
-                    <div className="min-w-0">
-                      <p className="truncate text-xs font-bold text-white sm:text-sm">{item.name}</p>
-                      <p className="truncate text-[10px] text-zinc-500">{item.message}</p>
-                    </div>
-                    <div className="shrink-0 text-right">
-                      <p className="text-[10px] font-bold text-zinc-300">{item.time}</p>
-                      <span
-                        className={cn(
-                          "text-[9px] font-black uppercase tracking-widest",
-                          item.status === "success"   ? "text-emerald-400" :
-                          item.status === "duplicate" ? "text-amber-400"   : "text-rose-400"
-                        )}
-                      >
-                        {item.status}
-                      </span>
-                    </div>
-                  </div>
-                ))
-              ) : (
-                <p className="py-4 text-center text-xs italic text-zinc-600">No session history.</p>
-              )}
-            </div>
-          </AnalyticsCard>
-        </div>
       </div>
     </DashboardLayout>
-  );
-}
-
-function DetailTile({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-[24px] border border-white/8 bg-white/[0.03] p-4 shadow-sm">
-      <p className="text-[10px] font-black uppercase tracking-[0.2em] text-zinc-600">{label}</p>
-      <p className="mt-2 truncate text-sm font-semibold text-zinc-200">{value}</p>
-    </div>
   );
 }
 

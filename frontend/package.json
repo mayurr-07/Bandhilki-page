@@ -10,6 +10,8 @@
   },
   "dependencies": {
     "@tanstack/react-table": "^8.21.3",
+    "@zxing/browser": "^0.2.0",
+    "@zxing/library": "^0.22.0",
     "axios": "^1.16.0",
     "clsx": "2.1.1",
     "framer-motion": "^12.38.0",

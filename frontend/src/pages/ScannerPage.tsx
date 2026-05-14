@@ -1,26 +1,26 @@
 import { BrowserQRCodeReader, IScannerControls } from "@zxing/browser";
-import { motion } from "framer-motion";
+// import { motion } from "framer-motion";
 import {
-  AlertTriangle,
-  Camera,
-  CheckCircle2,
-  Clock3,
+//   AlertTriangle,
+//   Camera,
+//   CheckCircle2,
+//   Clock3,
   Download,
-  RefreshCcw,
-  ScanLine,
-  ShieldAlert,
+//   RefreshCcw,
+//   ScanLine,
+//   ShieldAlert,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  AnalyticsCard,
-  PremiumButton,
-  StatusBadge,
+//   AnalyticsCard,
+//   PremiumButton,
+//   StatusBadge,
 } from "../components/BandhilkiUI";
-import { DashboardLayout } from "../layouts/DashboardLayout";
+// import { DashboardLayout } from "../layouts/DashboardLayout";
 import { useBandhilkiStore } from "../store/useBandhilkiStore";
 import { apiFetch } from "../services/api";
 import type { ScannerState } from "../types";
-import { cn } from "../utils/cn";
+// import { cn } from "../utils/cn";
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 const SCANNER_ELEMENT_ID = "bandhilki-live-qr-reader";
@@ -88,7 +88,7 @@ async function verifyQrPayload(rawText: string): Promise<VerifyResponse> {
 
 export function ScannerPage() {
   // ─── Store ───────────────────────────────────────────────────────────────
-  const scannerState    = useBandhilkiStore((s) => s.scannerState);
+  // const scannerState    = useBandhilkiStore((s) => s.scannerState);
   const setScannerState = useBandhilkiStore((s) => s.setScannerState);
   const duplicateScanCooldown = useBandhilkiStore((s) => s.settings.scanner.duplicateScanCooldown);
 
@@ -108,7 +108,7 @@ export function ScannerPage() {
   const isMountedRef     = useRef(false); // track actual mount state
   console.log("[SCANNER] Component render");
 
-  const [cameraStatus, setCameraStatus] = useState<CameraStatus>("starting");
+  const [/* cameraStatus */, setCameraStatus] = useState<CameraStatus>("starting");
 
   // ─── Audio Refs ──────────────────────────────────────────────────────────
   const successAudioRef = useRef<HTMLAudioElement | null>(null);
@@ -391,145 +391,48 @@ export function ScannerPage() {
   }, [startScanner, stopScanner, setScannerState]);
 
   // ─── Memoised UI copy ────────────────────────────────────────────────────
-  const statusCopy = useMemo(() => {
-    if (cameraStatus !== "live" && cameraStatus !== "starting") {
-      const errMap: Record<string, { title: string; sub: string; icon: React.ComponentType<{ className?: string }> }> = {
-        "permission-denied": { title: "Permission Denied",  sub: "Camera access is required to scan QR codes.", icon: ShieldAlert },
-        "unavailable":       { title: "No Camera Found",    sub: "Unable to detect any camera hardware.", icon: Camera },
-        "in-use":            { title: "Camera In Use",      sub: "Camera is locked by another application.", icon: AlertTriangle },
-        "error":             { title: "Scanner Error",      sub: "Failed to initialise the camera subsystem.", icon: ShieldAlert },
-      };
-      const info = errMap[cameraStatus] ?? { title: "Scanner Offline", sub: "Something went wrong.", icon: ShieldAlert };
-      return { ...info, tone: "border-rose-500/30 bg-rose-500/10 shadow-[0_0_34px_rgba(244,63,94,0.18)]" };
-    }
+  // const statusCopy = useMemo(() => {
+  //   if (cameraStatus !== "live" && cameraStatus !== "starting") {
+  //     const errMap: Record<string, { title: string; sub: string; icon: React.ComponentType<{ className?: string }> }> = {
+  //       "permission-denied": { title: "Permission Denied",  sub: "Camera access is required to scan QR codes.", icon: ShieldAlert },
+  //       "unavailable":       { title: "No Camera Found",    sub: "Unable to detect any camera hardware.", icon: Camera },
+  //       "in-use":            { title: "Camera In Use",      sub: "Camera is locked by another application.", icon: AlertTriangle },
+  //       "error":             { title: "Scanner Error",      sub: "Failed to initialise the camera subsystem.", icon: ShieldAlert },
+  //     };
+  //     const info = errMap[cameraStatus] ?? { title: "Scanner Offline", sub: "Something went wrong.", icon: ShieldAlert };
+  //     return { ...info, tone: "border-rose-500/30 bg-rose-500/10 shadow-[0_0_34px_rgba(244,63,94,0.18)]" };
+  //   }
 
-    const stateMap: Record<ScannerState, { title: string; sub: string; icon: React.ComponentType<{ className?: string }>; tone: string }> = {
-      success:   { title: "Access Granted",  sub: "Attendee verified and marked present.", icon: CheckCircle2, tone: "border-emerald-500/30 bg-emerald-500/10 shadow-[0_0_34px_rgba(16,185,129,0.18)]" },
-      duplicate: { title: "Duplicate Scan",  sub: "This attendee has already checked in.", icon: Clock3,       tone: "border-amber-500/30 bg-amber-500/10 shadow-[0_0_34px_rgba(245,158,11,0.18)]" },
-      invalid:   { title: "Invalid QR",      sub: "Attendee not authorised for event entry.", icon: AlertTriangle, tone: "border-rose-500/35 bg-rose-500/10 shadow-[0_0_38px_rgba(244,63,94,0.22)]" },
-      ready:     { title: cameraStatus === "live" ? "Ready to Scan" : "Starting…", sub: "Point the camera at a BANDHILKI QR code.", icon: ScanLine, tone: "border-fuchsia-500/20 bg-white/[0.035] shadow-[0_0_34px_rgba(217,70,239,0.12)]" },
-    };
-    return stateMap[scannerState];
-  }, [cameraStatus, scannerState]);
+  //   const stateMap: Record<ScannerState, { title: string; sub: string; icon: React.ComponentType<{ className?: string }>; tone: string }> = {
+  //     success:   { title: "Access Granted",  sub: "Attendee verified and marked present.", icon: CheckCircle2, tone: "border-emerald-500/30 bg-emerald-500/10 shadow-[0_0_34px_rgba(16,185,129,0.18)]" },
+  //     duplicate: { title: "Duplicate Scan",  sub: "This attendee has already checked in.", icon: Clock3,       tone: "border-amber-500/30 bg-amber-500/10 shadow-[0_0_34px_rgba(245,158,11,0.18)]" },
+  //     invalid:   { title: "Invalid QR",      sub: "Attendee not authorised for event entry.", icon: AlertTriangle, tone: "border-rose-500/35 bg-rose-500/10 shadow-[0_0_38px_rgba(244,63,94,0.22)]" },
+  //     ready:     { title: cameraStatus === "live" ? "Ready to Scan" : "Starting…", sub: "Point the camera at a BANDHILKI QR code.", icon: ScanLine, tone: "border-fuchsia-500/20 bg-white/[0.035] shadow-[0_0_34px_rgba(217,70,239,0.12)]" },
+  //   };
+  //   return stateMap[scannerState];
+  // }, [cameraStatus, scannerState]);
 
 
 
   return (
-    <DashboardLayout
-      title="Scanner"
-      subtitle="Backend-verified QR entry — production-grade, token-based attendance."
-    >
-      <style>{`
-        #${SCANNER_ELEMENT_ID} { 
-          position: absolute !important; 
-          inset: 0 !important; 
-          overflow: hidden !important; 
-          background: #000 !important;
-          display: block !important;
-          width: 100% !important;
-          height: 100% !important;
-          object-fit: cover !important;
-          border-radius: 28px;
-          z-index: 10 !important;
-        }
-        #${SCANNER_ELEMENT_ID} video {
-          display: block !important;
-          visibility: visible !important;
-          opacity: 1 !important;
-          width: 100% !important;
-          height: 100% !important;
-          object-fit: cover !important;
-          background: #000 !important;
-          z-index: 99999 !important;
-          position: relative !important;
-        }
-        #${SCANNER_ELEMENT_ID} canvas {
-          display: none !important;
-        }
-        /* Ensure library-generated containers don't collapse or hide the video */
-        #${SCANNER_ELEMENT_ID} > div,
-        #${SCANNER_ELEMENT_ID} > div > div {
-          width: 100% !important;
-          height: 100% !important;
-          display: block !important;
-        }
-        /* Hide library controls exclusively */
-        #${SCANNER_ELEMENT_ID} img[alt="Camera menu"], 
-        #${SCANNER_ELEMENT_ID} button,
-        #${SCANNER_ELEMENT_ID} #reader__dashboard_section { 
-          display: none !important; 
-          visibility: hidden !important;
-        }
-      `}</style>
-
-      <div className="flex flex-col gap-5 max-w-5xl mx-auto">
-        <AnalyticsCard title="Live Scanner" subtitle="Event Mode: Backend-verified token entry." className="w-full">
-          <div className="flex flex-col gap-6">
-            {/* Camera viewport */}
-            <div className="scanner-frame relative min-h-[400px] w-full overflow-hidden rounded-[32px] border border-rose-500/30 bg-black shadow-[0_0_60px_rgba(244,63,94,0.18)] sm:min-h-[500px] md:min-h-[600px] lg:min-h-[700px]">
-              <video id={SCANNER_ELEMENT_ID} autoPlay playsInline muted />
-              
-              {/* Removed overlays for debugging visibility */}
-              {/* <div className="pointer-events-none absolute inset-8 sm:inset-10 rounded-[28px] border border-dashed border-white/20" /> */}
-
-              {/* Status badge + refresh */}
-              <div className="absolute right-4 top-4 z-10 flex flex-col items-end gap-2 sm:right-6 sm:top-6">
-                <div className="inline-flex items-center gap-2 rounded-full border border-rose-500/25 bg-black/60 px-3 py-1.5 text-[9px] font-bold uppercase tracking-[0.2em] text-rose-100 backdrop-blur-xl sm:px-4 sm:py-2 sm:text-[10px]">
-                  <span className="relative flex h-2 w-2">
-                    <span className={cn("absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75", cameraStatus === "live" && "animate-ping")} />
-                    <span className="relative inline-flex h-2 w-2 rounded-full bg-rose-400" />
-                  </span>
-                  {cameraStatus === "live" ? "Live" : "Offline"}
-                </div>
-                <button
-                  onClick={() => void startScanner()}
-                  className="flex h-9 w-9 items-center justify-center rounded-full border border-white/10 bg-black/40 text-white transition hover:bg-black/60 active:scale-95 sm:h-10 sm:w-10"
-                >
-                  <RefreshCcw className={cn("h-4 w-4", cameraStatus === "starting" && "animate-spin")} />
-                </button>
-              </div>
-
-              {/* State HUD (Enlarged for distance visibility) */}
-              <div className="absolute bottom-3 left-3 right-3 z-10 sm:bottom-6 sm:left-6 sm:right-6">
-                <motion.div
-                  key={`${scannerState}-${cameraStatus}`}
-                  initial={{ opacity: 0, y: 12 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  className={cn("rounded-[24px] border p-3.5 backdrop-blur-xl sm:rounded-[28px] sm:p-6", statusCopy.tone)}
-                >
-                  <div className="flex items-center gap-3 sm:items-start sm:gap-4">
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-black/40 text-white sm:h-14 sm:w-14 sm:rounded-2xl">
-                      <statusCopy.icon className="h-5 w-5 sm:h-7 sm:w-7" />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="mb-1 flex items-center gap-2 sm:mb-2 sm:gap-3">
-                        <StatusBadge status={scannerState} />
-                      </div>
-                      <h2 className="truncate text-lg font-bold tracking-tight text-white sm:text-2xl lg:text-3xl">{statusCopy.title}</h2>
-                      <p className="mt-0.5 line-clamp-1 text-[10px] leading-relaxed text-zinc-300 sm:mt-1 sm:line-clamp-2 sm:text-xs">{statusCopy.sub}</p>
-                      {cameraStatus !== "live" && cameraStatus !== "starting" && (
-                        <PremiumButton size="sm" onClick={() => void startScanner()} className="mt-3 w-full sm:mt-4 sm:w-auto">Restart Camera</PremiumButton>
-                      )}
-                    </div>
-                  </div>
-                </motion.div>
-              </div>
-            </div>
-
-            {/* Scanner Helper / Action Footer */}
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-4 rounded-[28px] border border-white/8 bg-white/[0.03] p-5 sm:p-6">
-              <div className="flex-1">
-                <p className="text-[10px] font-black uppercase tracking-widest text-zinc-500">Scanner Assistant</p>
-                <p className="mt-1 text-xs text-zinc-400">Point your camera at the QR code. If the feed freezes, use the reset button.</p>
-              </div>
-              <div className="flex gap-3 w-full sm:w-auto">
-                <PremiumButton variant="outline" size="sm" className="flex-1 sm:flex-none px-8" onClick={() => void startScanner()}>Restart Scanner</PremiumButton>
-              </div>
-            </div>
-          </div>
-        </AnalyticsCard>
-      </div>
-    </DashboardLayout>
+    <div className="fixed inset-0 bg-black">
+      <video
+        id={SCANNER_ELEMENT_ID}
+        autoPlay
+        muted
+        playsInline
+        className="w-full h-full object-cover"
+        style={{
+          zIndex: 999999,
+          position: "absolute",
+          inset: 0,
+          background: "black",
+          display: "block",
+          visibility: "visible",
+          opacity: 1
+        }}
+      />
+    </div>
   );
 }
 

@@ -335,7 +335,7 @@ export const useBandhilkiStore = create<BandhilkiState>()(
       selectionBreakdown,
       recentActivity,
       scannerState: "ready",
-      lastScanned: sampleUsers[0],
+      lastScanned: null,
       // ─── selectUser ───────────────────────────────────────────────────────
       selectUser: async (id) => {
         // Optimistic update for instant feel

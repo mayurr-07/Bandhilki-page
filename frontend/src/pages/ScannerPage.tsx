@@ -332,14 +332,18 @@ export function ScannerPage() {
           playScannerSound("error");
         }
 
-        // If success — sync the user's updated status into the global store
-        // Use functional updater to avoid stale closure on allUsers
-        if (state === "success" && rawUser) {
-          console.log("[SCANNER] Updating user store — marking attendee as present");
+        // If success or duplicate — sync the attendee details into the store
+        if ((state === "success" || state === "duplicate") && rawUser) {
+          console.log("[SCANNER] Syncing attendee data to store:", (rawUser as any).name);
           useBandhilkiStore.setState((prev) => ({
-            users: prev.users.map((u) => (u.id === (rawUser as any).id ? { ...u, status: "present" } : u)),
+            users: state === "success" 
+              ? prev.users.map((u) => (u.id === (rawUser as any).id ? { ...u, status: "present" } : u))
+              : prev.users,
             lastScanned: rawUser as any,
           }));
+        } else if (state === "invalid") {
+          console.log("[SCANNER] Invalid QR — clearing previous attendee data");
+          useBandhilkiStore.setState({ lastScanned: null });
         }
 
         // Event-optimised auto-reset timings
@@ -425,19 +429,19 @@ export function ScannerPage() {
       return { ...info, tone: "border-rose-500/30 bg-rose-500/10 shadow-[0_0_34px_rgba(244,63,94,0.18)]" };
     }
 
-    const name = lastScanned?.name || "Attendee";
-    const email = lastScanned?.email || "";
+    const name = lastScanned?.name;
+    const email = lastScanned?.email;
 
     const stateMap: Record<ScannerState, { title: string; sub: string; icon: React.ComponentType<{ className?: string }>; tone: string; email?: string }> = {
       success:   { 
-        title: `✓ ${name}`, 
+        title: name ? `✓ ${name}` : "Access Granted", 
         sub: "Marked Present", 
         email,
         icon: CheckCircle2, 
         tone: "border-emerald-500/40 bg-emerald-500/10 shadow-[0_0_40px_rgba(16,185,129,0.35)]" 
       },
       duplicate: { 
-        title: `⚠ ${name}`, 
+        title: name ? `⚠ ${name}` : "Duplicate Scan", 
         sub: "Already Checked In", 
         email,
         icon: Clock3,       
@@ -451,7 +455,7 @@ export function ScannerPage() {
       },
       ready:     { 
         title: cameraStatus === "live" ? "Ready to Scan" : "Starting…", 
-        sub: "Point the camera at a BANDHILKI QR code.", 
+        sub: "No attendee scanned yet", 
         icon: ScanLine, 
         tone: "border-fuchsia-500/20 bg-white/[0.035] shadow-[0_0_34px_rgba(217,70,239,0.12)]" 
       },

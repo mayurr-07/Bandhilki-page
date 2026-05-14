@@ -7,6 +7,7 @@ import {
   Mail,
   PieChart,
   QrCode,
+  RefreshCw,
   ScanLine,
   Trash2,
   UserCheck,
@@ -14,6 +15,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { apiFetch } from "../services/api";
 import {
   ActionButton,
   ActivityList,
@@ -63,6 +65,7 @@ export function DashboardPage() {
   const [activeUser, setActiveUser] = useState<BandhilkiUser | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<BandhilkiUser | null>(null);
   const [modalType, setModalType] = useState<DashboardModal>(null);
+  const [isSyncing, setIsSyncing] = useState(false);
   const navigate = useNavigate();
 
   // Random selection modal state
@@ -254,8 +257,26 @@ export function DashboardPage() {
     }
     deleteUser(deleteTarget.id);
     showToast(`${deleteTarget.name} removed`, "error");
-    setDeleteTarget(null);
     setModalType(null);
+  };
+
+  const handleGoogleSync = async () => {
+    if (isSyncing) return;
+    setIsSyncing(true);
+    showToast("Starting Google Sheets sync...", "warning");
+    try {
+      const res = await apiFetch<{ imported: number; duplicates: number; totalRows: number }>("/sync/google", { method: "POST" });
+      if (res.success && res.data) {
+        showToast(`Sync successful: ${res.data.imported} new, ${res.data.duplicates} duplicates.`, "success");
+      } else {
+        showToast(res.message || "Sync failed", "error");
+      }
+    } catch (err: any) {
+      console.error("[SYNC] Error:", err);
+      showToast(err.message || "Sync failed", "error");
+    } finally {
+      setIsSyncing(false);
+    }
   };
 
   return (
@@ -303,6 +324,13 @@ export function DashboardPage() {
                   label: "Open QR Scanner",
                   onClick: () => navigate("/scanner"),
                   tone: "outline",
+                },
+                {
+                  label: isSyncing ? "Syncing..." : "Sync Google Form",
+                  onClick: handleGoogleSync,
+                  tone: "outline",
+                  disabled: isSyncing,
+                  icon: <RefreshCw className={cn("h-4 w-4", isSyncing && "animate-spin")} />,
                 },
               ]}
             />

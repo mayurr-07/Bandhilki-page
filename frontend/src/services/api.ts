@@ -88,6 +88,8 @@ export function mapApiUser(row: Record<string, unknown>): BandhilkiUser {
     mobile: String(row.mobile ?? ""),
     email: String(row.email ?? ""),
     city: String(row.city ?? ""),
+    organization: row.organization ? String(row.organization) : undefined,
+    gender: row.gender ? String(row.gender) : undefined,
     address: row.address ? String(row.address) : undefined,
     registeredAt: String(row.registered_at ?? row.registeredAt ?? new Date().toISOString()),
     status,

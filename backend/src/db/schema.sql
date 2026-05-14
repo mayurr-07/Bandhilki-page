@@ -22,6 +22,8 @@ CREATE TABLE users (
   mobile        VARCHAR(15) NOT NULL UNIQUE,
   email         VARCHAR(255) NOT NULL UNIQUE,
   city          VARCHAR(100),
+  organization  VARCHAR(255),
+  gender        VARCHAR(50),
   address       TEXT,
   registered_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   status        user_status NOT NULL DEFAULT 'registration',

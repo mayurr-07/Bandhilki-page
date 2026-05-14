@@ -9,6 +9,7 @@ import scannerRoutes from "./routes/scannerRoutes";
 import emailRoutes from "./routes/emailRoutes";
 import authRoutes from "./routes/authRoutes";
 import exportRoutes from "./routes/exportRoutes";
+import syncRoutes from "./routes/syncRoutes";
 import { requireAuth } from "./middleware/authMiddleware";
 import { closeMailTransporter, initMailService } from "./services/mailService";
 
@@ -50,6 +51,7 @@ app.use("/api/users",         userRoutes);
 app.use("/api/scanner",       scannerRoutes);
 app.use("/api/email",         emailRoutes);
 app.use("/api/export",        exportRoutes);
+app.use("/api/sync",          syncRoutes);
 
 const PORT = process.env.PORT || 5000;
 

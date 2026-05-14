@@ -616,11 +616,12 @@ export function ScannerCard({
   );
 }
 
-export function QuickActionGrid({ actions }: { actions: { label: string; onClick?: () => void; tone?: "primary" | "secondary" | "outline" }[] }) {
+export function QuickActionGrid({ actions }: { actions: { label: string; onClick?: () => void; tone?: "primary" | "secondary" | "outline"; icon?: ReactNode; disabled?: boolean }[] }) {
   return (
     <div className="grid gap-3">
       {actions.map((action) => (
-        <PremiumButton key={action.label} variant={action.tone ?? "primary"} onClick={action.onClick} className="w-full justify-center">
+        <PremiumButton key={action.label} variant={action.tone ?? "primary"} onClick={action.onClick} className="w-full justify-center" disabled={action.disabled}>
+          {action.icon}
           {action.label}
         </PremiumButton>
       ))}

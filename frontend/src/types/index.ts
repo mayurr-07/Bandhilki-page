@@ -8,6 +8,8 @@ export interface BandhilkiUser {
   mobile: string;
   email: string;
   city: string;
+  organization?: string;
+  gender?: string;
   address?: string;
   registeredAt: string;
   status: UserStatus;

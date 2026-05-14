@@ -24,7 +24,6 @@ import { cn } from "../utils/cn";
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 const SCANNER_ELEMENT_ID = "bandhilki-live-qr-reader";
-const AUTO_RESET_DELAY = 3000;
 
 
 type CameraStatus = "starting" | "live" | "permission-denied" | "unavailable" | "in-use" | "error";
@@ -97,6 +96,7 @@ export function ScannerPage() {
 
   // ─── Refs ────────────────────────────────────────────────────────────────
   const scannerRef       = useRef<BrowserQRCodeReader | null>(null);
+  const lastScanned      = useBandhilkiStore((s) => s.lastScanned);
   const controlsRef      = useRef<IScannerControls | null>(null);
   const resetTimerRef    = useRef<number | null>(null);
   const lastProcessedRef = useRef<{ value: string; time: number } | null>(null);
@@ -342,6 +342,19 @@ export function ScannerPage() {
           }));
         }
 
+        // Event-optimised auto-reset timings
+        const delayMap: Record<ScannerState, number> = {
+          success: 1500,
+          duplicate: 1000,
+          invalid: 1500,
+          ready: 3000
+        };
+        const delay = delayMap[state ?? "ready"] || 1500;
+
+        resetTimerRef.current = window.setTimeout(() => {
+          setScannerState("ready");
+          resetTimerRef.current = null;
+        }, delay);
 
         verifyingQrsRef.current.delete(rawValue);
       } catch (err) {
@@ -349,14 +362,15 @@ export function ScannerPage() {
         console.error("[VERIFY ERROR]", err);
         setScannerState("invalid");
         playScannerSound("error");
+        
+        // Error reset timer
+        resetTimerRef.current = window.setTimeout(() => {
+          setScannerState("ready");
+          resetTimerRef.current = null;
+        }, 1500);
       } finally {
         verifyingQrsRef.current.delete(rawValue);
       }
-
-      resetTimerRef.current = window.setTimeout(() => {
-        setScannerState("ready");
-        resetTimerRef.current = null;
-      }, AUTO_RESET_DELAY);
     },
     [setScannerState, playScannerSound] // removed allUsers/setUsers — using direct store access instead
   );
@@ -411,14 +425,39 @@ export function ScannerPage() {
       return { ...info, tone: "border-rose-500/30 bg-rose-500/10 shadow-[0_0_34px_rgba(244,63,94,0.18)]" };
     }
 
-    const stateMap: Record<ScannerState, { title: string; sub: string; icon: React.ComponentType<{ className?: string }>; tone: string }> = {
-      success:   { title: "Access Granted",  sub: "Attendee verified and marked present.", icon: CheckCircle2, tone: "border-emerald-500/30 bg-emerald-500/10 shadow-[0_0_34px_rgba(16,185,129,0.18)]" },
-      duplicate: { title: "Duplicate Scan",  sub: "This attendee has already checked in.", icon: Clock3,       tone: "border-amber-500/30 bg-amber-500/10 shadow-[0_0_34px_rgba(245,158,11,0.18)]" },
-      invalid:   { title: "Invalid QR",      sub: "Attendee not authorised for event entry.", icon: AlertTriangle, tone: "border-rose-500/35 bg-rose-500/10 shadow-[0_0_38px_rgba(244,63,94,0.22)]" },
-      ready:     { title: cameraStatus === "live" ? "Ready to Scan" : "Starting…", sub: "Point the camera at a BANDHILKI QR code.", icon: ScanLine, tone: "border-fuchsia-500/20 bg-white/[0.035] shadow-[0_0_34px_rgba(217,70,239,0.12)]" },
+    const name = lastScanned?.name || "Attendee";
+    const email = lastScanned?.email || "";
+
+    const stateMap: Record<ScannerState, { title: string; sub: string; icon: React.ComponentType<{ className?: string }>; tone: string; email?: string }> = {
+      success:   { 
+        title: `✓ ${name}`, 
+        sub: "Marked Present", 
+        email,
+        icon: CheckCircle2, 
+        tone: "border-emerald-500/40 bg-emerald-500/10 shadow-[0_0_40px_rgba(16,185,129,0.35)]" 
+      },
+      duplicate: { 
+        title: `⚠ ${name}`, 
+        sub: "Already Checked In", 
+        email,
+        icon: Clock3,       
+        tone: "border-amber-500/40 bg-amber-500/10 shadow-[0_0_40px_rgba(245,158,11,0.35)]" 
+      },
+      invalid:   { 
+        title: "Invalid QR",      
+        sub: "Not Authorized", 
+        icon: AlertTriangle, 
+        tone: "border-rose-500/40 bg-rose-500/10 shadow-[0_0_40px_rgba(244,63,94,0.35)]" 
+      },
+      ready:     { 
+        title: cameraStatus === "live" ? "Ready to Scan" : "Starting…", 
+        sub: "Point the camera at a BANDHILKI QR code.", 
+        icon: ScanLine, 
+        tone: "border-fuchsia-500/20 bg-white/[0.035] shadow-[0_0_34px_rgba(217,70,239,0.12)]" 
+      },
     };
     return stateMap[scannerState];
-  }, [cameraStatus, scannerState]);
+  }, [cameraStatus, scannerState, lastScanned]);
 
 
 
@@ -486,6 +525,10 @@ export function ScannerPage() {
                   <StatusBadge status={scannerState} />
                 </div>
                 <h2 className="truncate text-base font-bold text-white">{statusCopy.title}</h2>
+                <p className="truncate text-[10px] text-zinc-300">{statusCopy.sub}</p>
+                {(scannerState === "success" || scannerState === "duplicate") && statusCopy.email && (
+                  <p className="truncate text-[9px] text-zinc-500 mt-0.5">{statusCopy.email}</p>
+                )}
               </div>
             </div>
           </motion.div>
@@ -569,7 +612,10 @@ export function ScannerPage() {
                         <StatusBadge status={scannerState} />
                       </div>
                       <h2 className="truncate text-2xl lg:text-3xl font-bold tracking-tight text-white">{statusCopy.title}</h2>
-                      <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-zinc-300">{statusCopy.sub}</p>
+                      <p className="mt-1 line-clamp-1 text-sm font-medium text-zinc-300 uppercase tracking-wide">{statusCopy.sub}</p>
+                      {(scannerState === "success" || scannerState === "duplicate") && statusCopy.email && (
+                        <p className="mt-1 text-xs text-zinc-500">{statusCopy.email}</p>
+                      )}
                     </div>
                   </div>
                 </motion.div>

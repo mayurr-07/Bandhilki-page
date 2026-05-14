@@ -180,7 +180,7 @@ export function ScannerPage() {
         return;
       }
 
-      console.log("[SCANNER] Initializing BrowserQRCodeReader (QR ONLY)");
+      console.log("[SCANNER] Initializing BrowserQRCodeReader");
       const scanner = new BrowserQRCodeReader(undefined, { 
         delayBetweenScanAttempts: 50,
         delayBetweenScanSuccess: 500
@@ -189,43 +189,61 @@ export function ScannerPage() {
 
       setCameraStatus("starting");
 
-      // Detect devices
-      const videoInputDevices = await BrowserQRCodeReader.listVideoInputDevices();
-      console.log("[SCANNER] Available devices:", videoInputDevices.length);
-
-      if (videoInputDevices.length === 0) {
-        setCameraStatus("unavailable");
-        return;
-      }
-
       const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
-      let selectedDevice = videoInputDevices[0];
+      let stream: MediaStream | null = null;
 
-      if (isMobile) {
-        // Find back camera
-        selectedDevice = videoInputDevices.find(d => /back|rear|environment/i.test(d.label)) || videoInputDevices[0];
+      try {
+        console.log("[SCANNER] Requesting getUserMedia (Ideal: Environment/720p)");
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode: isMobile ? { ideal: "environment" } : "user",
+            width: { ideal: 1280 },
+            height: { ideal: 720 }
+          },
+          audio: false
+        });
+      } catch (err) {
+        console.warn("[SCANNER] Ideal constraints failed, trying fallback:", err);
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: true,
+          audio: false
+        });
       }
 
-      console.log("[SCANNER] Starting with device:", selectedDevice.label);
+      if (!stream) {
+        throw new Error("Failed to acquire camera stream");
+      }
 
-      const constraints: MediaStreamConstraints = {
-        video: {
-          deviceId: selectedDevice.deviceId,
-          width: { ideal: 1280 },
-          height: { ideal: 720 },
-          facingMode: isMobile ? { exact: "environment" } : "user"
-        }
-      };
+      console.log("[SCANNER] Attaching stream to video element");
+      videoElement.srcObject = stream;
+      videoElement.setAttribute("playsinline", "true");
+      videoElement.muted = true;
+      videoElement.autoplay = true;
 
-      const controls = await scanner.decodeFromConstraints(
-        constraints,
+      try {
+        await videoElement.play();
+        console.log("[MOBILE VIDEO] play success");
+      } catch (err) {
+        console.error("[MOBILE VIDEO] play failed:", err);
+      }
+
+      // Brutal Diagnostics
+      console.log("[MOBILE STREAM DIAGNOSTICS]", {
+        hasStream: !!videoElement.srcObject,
+        paused: videoElement.paused,
+        readyState: videoElement.readyState,
+        currentTime: videoElement.currentTime,
+        width: videoElement.videoWidth,
+        height: videoElement.videoHeight,
+      });
+
+      const controls = await scanner.decodeFromVideoElement(
         videoElement,
         (result, error) => {
           if (result) {
             onScanSuccessRef.current(result.getText());
           }
           if (error && !(error.name === "NotFoundException")) {
-            // Log only non-routine errors
             if (Math.random() < 0.01) console.log("[SCAN ERROR]", error);
           }
         }
@@ -234,39 +252,6 @@ export function ScannerPage() {
       controlsRef.current = controls;
       console.log("[SCANNER] Camera started successfully");
       setCameraStatus("live");
-
-      // Mobile Video Compatibility Hack & Diagnostics
-      setTimeout(async () => {
-        if (videoElement) {
-          // Force attributes for mobile
-          videoElement.setAttribute("playsinline", "true");
-          videoElement.muted = true;
-          videoElement.autoplay = true;
-
-          try {
-            await videoElement.play();
-            console.log("[MOBILE VIDEO] play success");
-          } catch (err) {
-            console.error("[MOBILE VIDEO] play failed (autoplay policy?)", err);
-          }
-
-          console.log("[MOBILE VIDEO DIAGNOSTICS]", {
-            paused: videoElement.paused,
-            readyState: videoElement.readyState,
-            width: videoElement.videoWidth,
-            height: videoElement.videoHeight,
-            currentTime: videoElement.currentTime,
-            hasStream: !!videoElement.srcObject,
-          });
-
-          console.log("[VIDEO QUALITY]", {
-            width: videoElement.videoWidth,
-            height: videoElement.videoHeight,
-            readyState: videoElement.readyState,
-            currentTime: videoElement.currentTime
-          });
-        }
-      }, 1500);
 
     } catch (err) {
       console.error("[SCANNER] Critical start error:", err);
@@ -455,7 +440,8 @@ export function ScannerPage() {
           height: 100% !important;
           object-fit: cover !important;
           background: #000 !important;
-          z-index: 999 !important;
+          z-index: 99999 !important;
+          position: relative !important;
         }
         #${SCANNER_ELEMENT_ID} canvas {
           display: none !important;
@@ -482,11 +468,9 @@ export function ScannerPage() {
             {/* Camera viewport */}
             <div className="scanner-frame relative min-h-[400px] w-full overflow-hidden rounded-[32px] border border-rose-500/30 bg-black shadow-[0_0_60px_rgba(244,63,94,0.18)] sm:min-h-[500px] md:min-h-[600px] lg:min-h-[700px]">
               <video id={SCANNER_ELEMENT_ID} autoPlay playsInline muted />
-
-              {/* Overlays (Temporarily disabled for debugging) */}
-              {/* <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_30%,rgba(0,0,0,0.6)_80%)]" /> */}
-              <div className="pointer-events-none absolute inset-8 sm:inset-10 rounded-[28px] border border-dashed border-white/20" />
-              {/* <div className="scanner-sweep pointer-events-none absolute left-10 right-10 top-1/2 h-px bg-gradient-to-r from-transparent via-rose-400 to-transparent opacity-90 shadow-[0_0_20px_rgba(251,113,133,0.8)] sm:left-14 sm:right-14" /> */}
+              
+              {/* Removed overlays for debugging visibility */}
+              {/* <div className="pointer-events-none absolute inset-8 sm:inset-10 rounded-[28px] border border-dashed border-white/20" /> */}
 
               {/* Status badge + refresh */}
               <div className="absolute right-4 top-4 z-10 flex flex-col items-end gap-2 sm:right-6 sm:top-6">

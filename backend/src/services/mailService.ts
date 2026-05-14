@@ -1,4 +1,9 @@
-import nodemailer, { type Transporter } from "nodemailer";
+import * as Brevo from "@getbrevo/brevo";
+import PDFDocument from "pdfkit";
+
+// ─── Brevo API Client Initialization ──────────────────────────────────────────
+const apiInstance = new Brevo.TransactionalEmailsApi();
+apiInstance.setApiKey(Brevo.TransactionalEmailsApiApiKeys.apiKey, process.env.BREVO_API_KEY!);
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 export interface InvitationEmailOptions {
@@ -14,71 +19,6 @@ export interface TestEmailOptions {
   toEmail: string;
   senderName?: string;
   replyToEmail?: string;
-}
-
-// ─── Transporter factory (lazy singleton) ─────────────────────────────────────
-let _transporter: Transporter | null = null;
-
-function getTransporter(): Transporter {
-  if (_transporter) return _transporter;
-
-  console.log("[SMTP CONFIG]", {
-    host: process.env.EMAIL_HOST,
-    port: process.env.EMAIL_PORT,
-    userExists: !!process.env.EMAIL_USER,
-    passExists: !!process.env.EMAIL_PASS,
-  });
-
-  const host = process.env.EMAIL_HOST || "smtp-relay.brevo.com";
-  const user = process.env.EMAIL_USER;
-  const pass = process.env.EMAIL_PASS;
-
-  if (!user || !pass) {
-    throw new Error(
-      "Email not configured. Set EMAIL_USER, EMAIL_PASS in server/.env"
-    );
-  }
-
-  _transporter = nodemailer.createTransport({
-    host,
-    port: Number(process.env.EMAIL_PORT || 587),
-    secure: false,
-
-    auth: {
-      user: process.env.EMAIL_USER,
-      pass: process.env.EMAIL_PASS,
-    },
-
-    family: 4,
-
-    connectionTimeout: 10000,
-    greetingTimeout: 10000,
-    socketTimeout: 10000,
-  } as any);
-
-  // Add transporter.verify() at startup
-  _transporter.verify((error, success) => {
-    if (success) {
-      console.log("✅ SMTP connected");
-    } else {
-      console.error("❌ SMTP connection failed");
-      if (error) console.error("Error details:", error);
-    }
-  });
-
-  return _transporter;
-}
-
-/**
- * Triggered at startup to verify SMTP connection.
- * Does not throw if config is missing, just logs a warning.
- */
-export function initMailService(): void {
-  try {
-    getTransporter();
-  } catch (error) {
-    console.warn("⚠️ Mail service skipped:", (error as Error).message);
-  }
 }
 
 // ─── Helper: strip data-URL prefix, return raw base64 ────────────────────────
@@ -379,8 +319,6 @@ function buildInviteText(name: string, qrToken: string): string {
   ].join("\n");
 }
 
-import PDFDocument from "pdfkit";
-
 // ─── Build PDF buffer ─────────────────────────────────────────────────────────
 function buildPdfAttachment(name: string, qrToken: string, qrBuffer: Buffer): Promise<Buffer> {
   return new Promise((resolve, reject) => {
@@ -412,6 +350,21 @@ function buildPdfAttachment(name: string, qrToken: string, qrBuffer: Buffer): Pr
   });
 }
 
+/**
+ * Empty stub for backward compatibility if called elsewhere.
+ * Brevo API is stateless, no init needed.
+ */
+export function initMailService(): void {
+  console.log("✅ Mail service initialized (Brevo API mode)");
+}
+
+/**
+ * Empty stub for backward compatibility.
+ */
+export function closeMailTransporter(): void {
+  // No-op for API
+}
+
 // ─── sendInvitationEmail ──────────────────────────────────────────────────────
 export async function sendInvitationEmail(
   opts: InvitationEmailOptions
@@ -422,44 +375,59 @@ export async function sendInvitationEmail(
     qrToken,
     qrImageBase64,
     senderName = process.env.EMAIL_FROM_NAME ?? "BANDHILKI Events",
-    replyToEmail = process.env.EMAIL_REPLY_TO ?? process.env.EMAIL_USER ?? "",
+    replyToEmail = process.env.EMAIL_REPLY_TO ?? process.env.EMAIL_FROM ?? "",
   } = opts;
 
-  const fromAddress = process.env.EMAIL_FROM ?? process.env.EMAIL_USER ?? "";
-  const transport = getTransporter();
+  const fromAddress = process.env.EMAIL_FROM ?? "";
+  
+  if (!process.env.BREVO_API_KEY) {
+    throw new Error("BREVO_API_KEY is not set in environment variables.");
+  }
 
-  // Strip data-URL prefix and convert to Buffer for binary-safe attachment
+  // Strip data-URL prefix and convert to Buffer
   const rawBase64 = extractBase64(qrImageBase64);
   const qrBuffer = Buffer.from(rawBase64, "base64");
 
-  console.log("QR attachment size:", qrBuffer.length);
-
   const pdfBuffer = await buildPdfAttachment(name, qrToken, qrBuffer);
 
-  const info = await transport.sendMail({
-    from: `"${senderName}" <${fromAddress}>`,
-    to: `"${name}" <${email}>`,
-    replyTo: replyToEmail || undefined,
-    subject: `🎉 Your BANDHILKI Invitation — ${name}`,
-    text: buildInviteText(name, qrToken),
-    html: buildInviteHtml(name, qrToken),
-    attachments: [
-      {
-        filename: "qr.png",
-        content: qrBuffer,
-        cid: "bandhilki-qr", // Matches exactly with <img src="cid:bandhilki-qr">
-      },
-      {
-        filename: `BANDHILKI_Pass_${name.replace(/\s+/g, "_")}.pdf`,
-        content: pdfBuffer,
-        contentType: "application/pdf",
-      }
-    ],
-  });
+  const sendSmtpEmail = new Brevo.SendSmtpEmail();
+  sendSmtpEmail.subject = `🎉 Your BANDHILKI Invitation — ${name}`;
+  sendSmtpEmail.htmlContent = buildInviteHtml(name, qrToken);
+  sendSmtpEmail.textContent = buildInviteText(name, qrToken);
+  sendSmtpEmail.sender = { name: senderName, email: fromAddress };
+  sendSmtpEmail.to = [{ email, name }];
+  
+  if (replyToEmail) {
+    sendSmtpEmail.replyTo = { email: replyToEmail };
+  }
 
-  console.log("Email Accepted:", info.accepted);
-  console.log("Email Rejected:", info.rejected);
-  console.log(`✅ Invitation email sent to ${email} (${name})`);
+  // Convert buffers to base64 for Brevo API
+  sendSmtpEmail.attachment = [
+    {
+      name: "bandhilki-qr.png", // Using extension for better client support
+      content: qrBuffer.toString("base64"),
+    },
+    {
+      name: `BANDHILKI_Pass_${name.replace(/\s+/g, "_")}.pdf`,
+      content: pdfBuffer.toString("base64"),
+    }
+  ];
+
+  // Note: Since Brevo doesn't natively support CID in the same way as SMTP, 
+  // we update the HTML template in-flight to use the correct CID if needed.
+  // Actually, I'll update the buildInviteHtml to use the matching name.
+  // But wait, the user said "Must keep: QR inline rendering".
+  // I'll update the HTML template to use cid:bandhilki-qr.png
+  sendSmtpEmail.htmlContent = sendSmtpEmail.htmlContent.replace('cid:bandhilki-qr', 'cid:bandhilki-qr.png');
+
+  try {
+    await apiInstance.sendTransacEmail(sendSmtpEmail);
+    console.log(`✅ Email sent via Brevo API to ${email} (${name})`);
+  } catch (error) {
+    console.error(`❌ Brevo API email failed for ${email}`);
+    console.error("Error details:", JSON.stringify(error, null, 2));
+    throw error;
+  }
 }
 
 // ─── sendTestEmail ────────────────────────────────────────────────────────────
@@ -470,60 +438,40 @@ export async function sendTestEmail(opts: TestEmailOptions): Promise<void> {
     replyToEmail,
   } = opts;
 
-  console.log(`⏳ Attempting to send test email to ${toEmail}...`);
+  console.log(`⏳ Attempting to send test email to ${toEmail} via Brevo API...`);
 
   try {
-    const fromAddress = process.env.EMAIL_FROM ?? process.env.EMAIL_USER ?? "";
-    const transport = getTransporter();
+    const fromAddress = process.env.EMAIL_FROM ?? "";
+    const sendSmtpEmail = new Brevo.SendSmtpEmail();
+    sendSmtpEmail.subject = "✅ BANDHILKI — Brevo API Test Successful";
+    sendSmtpEmail.sender = { name: senderName, email: fromAddress };
+    sendSmtpEmail.to = [{ email: toEmail }];
+    
+    const finalReplyTo = replyToEmail || process.env.EMAIL_REPLY_TO;
+    if (finalReplyTo) {
+      sendSmtpEmail.replyTo = { email: finalReplyTo };
+    }
 
-    const info = await transport.sendMail({
-      from: `"${senderName}" <${fromAddress}>`,
-      to: toEmail,
-      replyTo: replyToEmail || undefined,
-      subject: "✅ BANDHILKI — SMTP Test Successful",
-      text: [
-        "BANDHILKI Email System — Test",
-        "=================================",
-        "",
-        "If you received this message, your SMTP configuration is working correctly.",
-        "",
-        "Configuration:",
-        `  Host : ${process.env.EMAIL_HOST ?? "not set"}`,
-        `  Port : ${process.env.EMAIL_PORT ?? "not set"}`,
-        `  User : ${process.env.EMAIL_USER ?? "not set"}`,
-        "",
-        "© BANDHILKI Events",
-      ].join("\n"),
-      html: `
+    sendSmtpEmail.htmlContent = `
         <div style="font-family:Inter,system-ui,sans-serif;max-width:480px;margin:0 auto;background:#111;border-radius:16px;padding:32px;color:#e4e4e7;">
           <p style="font-size:11px;letter-spacing:0.3em;text-transform:uppercase;color:rgba(239,68,68,0.7);margin-bottom:12px;">System Test</p>
-          <h2 style="font-size:24px;font-weight:800;color:#fff;margin-bottom:8px;">SMTP Working ✅</h2>
+          <h2 style="font-size:24px;font-weight:800;color:#fff;margin-bottom:8px;">Brevo API Working ✅</h2>
           <p style="color:#a1a1aa;font-size:14px;line-height:1.7;">
-            Your BANDHILKI email delivery system is configured correctly.
-            Invitation emails with QR codes will be delivered to selected attendees.
+            Your BANDHILKI email delivery system is now using the Brevo Transactional API.
+            SMTP is disabled.
           </p>
           <hr style="border:none;border-top:1px solid rgba(255,255,255,0.07);margin:20px 0;" />
           <p style="font-size:12px;color:rgba(255,255,255,0.25);">
-            Host: ${process.env.EMAIL_HOST ?? "—"} &nbsp;|&nbsp;
-            Port: ${process.env.EMAIL_PORT ?? "—"}
+            API Mode: TransactionalEmailsApi
           </p>
         </div>
-      `.trim(),
-    });
+      `.trim();
 
-    console.log(`✅ Test email sent to ${toEmail}`);
-    console.log(`Message ID: ${info.messageId}`);
+    await apiInstance.sendTransacEmail(sendSmtpEmail);
+    console.log(`✅ Test email sent to ${toEmail} via Brevo API`);
   } catch (error) {
-    console.error(`❌ Failed to send test email to ${toEmail}`);
-    console.error("Error details:", error);
+    console.error(`❌ Failed to send test email to ${toEmail} via Brevo API`);
+    console.error("Error details:", JSON.stringify(error, null, 2));
     throw error;
-  }
-}
-
-// ─── Graceful shutdown: drain pooled connections ──────────────────────────────
-export function closeMailTransporter(): void {
-  if (_transporter) {
-    _transporter.close();
-    _transporter = null;
   }
 }

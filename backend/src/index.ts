@@ -55,6 +55,6 @@ app.listen(PORT, () => {
   console.log(`🚀 Server running on port ${PORT}`);
 });
 
-// Graceful shutdown — drain Nodemailer SMTP pool
+// Graceful shutdown
 process.on("SIGTERM", closeMailTransporter);
 process.on("SIGINT",  closeMailTransporter);

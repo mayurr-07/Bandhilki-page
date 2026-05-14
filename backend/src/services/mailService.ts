@@ -355,7 +355,7 @@ function buildPdfAttachment(name: string, qrToken: string, qrBuffer: Buffer): Pr
  * Brevo API is stateless, no init needed.
  */
 export function initMailService(): void {
-  console.log("✅ Mail service initialized (Brevo API mode)");
+  console.log("✅ Brevo API mail service initialized");
 }
 
 /**

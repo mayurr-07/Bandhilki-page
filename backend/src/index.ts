@@ -25,6 +25,28 @@ requiredVars.forEach((v) => {
   }
 });
 
+// ─── Google Sync Environment Diagnostics ────────────────────────────────────
+console.log("[GOOGLE_ENV_CHECK]");
+const googleVars = {
+  SHEET_ID: "GOOGLE_SHEET_ID",
+  SERVICE_ACCOUNT: "GOOGLE_SERVICE_ACCOUNT_EMAIL",
+  PRIVATE_KEY: "GOOGLE_PRIVATE_KEY",
+  SHEET_NAME: "GOOGLE_SHEET_NAME",
+};
+
+let googleSyncMissing = false;
+Object.entries(googleVars).forEach(([label, envKey]) => {
+  const isPresent = !!process.env[envKey];
+  console.log(`${label}: ${isPresent ? "present" : "missing"}`);
+  if (!isPresent && envKey !== "GOOGLE_SHEET_NAME") googleSyncMissing = true;
+});
+
+if (googleSyncMissing) {
+  console.warn("⚠️  WARNING: Google Sync credentials incomplete. Sync service may fail.\n");
+} else {
+  console.log("✅ Google Sync config verified.\n");
+}
+
 const app = express();
 
 app.use(

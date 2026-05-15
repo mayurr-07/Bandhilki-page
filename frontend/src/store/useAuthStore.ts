@@ -7,6 +7,7 @@ export interface AuthAdmin {
   name: string;
   email: string;
   role: string;
+  avatar: string;
 }
 
 export interface AuthState {
@@ -51,9 +52,14 @@ export const useAuthStore = create<AuthState>()(
             return { ok: false, message: json.message ?? "Login failed" };
           }
 
+          const admin = {
+            ...json.data.admin,
+            avatar: json.data.admin.avatar || json.data.admin.name.charAt(0).toUpperCase()
+          };
+
           set({
             token: json.data.token,
-            admin: json.data.admin,
+            admin,
             isAuthenticated: true,
           });
 
@@ -97,7 +103,11 @@ export const useAuthStore = create<AuthState>()(
           };
 
           if (json.success && json.data?.admin) {
-            set({ admin: json.data.admin, isAuthenticated: true });
+            const admin = {
+              ...json.data.admin,
+              avatar: json.data.admin.avatar || json.data.admin.name.charAt(0).toUpperCase()
+            };
+            set({ admin, isAuthenticated: true });
           } else {
             set({ token: null, admin: null, isAuthenticated: false });
           }

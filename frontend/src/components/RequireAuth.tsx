@@ -7,12 +7,27 @@ import type { ReactNode } from "react";
  * Redirects unauthenticated users to /login and preserves the intended URL
  * so they are sent back after a successful login.
  */
-export function RequireAuth({ children }: { children: ReactNode }) {
+export function RequireAuth({ 
+  children, 
+  allowedRoles 
+}: { 
+  children: ReactNode;
+  allowedRoles?: string[];
+}) {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const admin = useAuthStore((s) => s.admin);
   const location = useLocation();
 
   if (!isAuthenticated) {
     return <Navigate to="/login" state={{ from: location }} replace />;
+  }
+
+  if (allowedRoles && admin && !allowedRoles.includes(admin.role)) {
+    // If scanner tries to access restricted route, send to /scanner
+    if (admin.role === "scanner") {
+      return <Navigate to="/scanner" replace />;
+    }
+    return <Navigate to="/" replace />;
   }
 
   return <>{children}</>;

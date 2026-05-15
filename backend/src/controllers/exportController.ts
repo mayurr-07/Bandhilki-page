@@ -92,10 +92,10 @@ export const exportQrPdf = async (req: Request, res: Response): Promise<void> =>
 
       // Draw Attendee Block
       doc.rect(x + 5, y + 5, colWidth - 10, rowHeight - 10).stroke("#dddddd");
-      
+
       // QR Image (100x100)
       doc.image(buffer, x + 15, y + 15, { width: 100 });
-      
+
       // Attendee Info
       const textX = x + 125;
       const textY = y + 25;

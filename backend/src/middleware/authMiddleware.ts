@@ -40,9 +40,38 @@ export async function requireAuth(
       return;
     }
 
+    if (!admin.is_active) {
+      res.status(401).json({ success: false, message: "Unauthorised — account is disabled" });
+      return;
+    }
+
     req.admin = payload;
     next();
   } catch {
     res.status(401).json({ success: false, message: "Unauthorised — token invalid or expired" });
   }
+}
+
+// ─── requireRole middleware ───────────────────────────────────────────────────
+/**
+ * Restricts access to specific roles (e.g., ['admin']).
+ * Must be used AFTER requireAuth.
+ */
+export function requireRole(allowedRoles: string[]) {
+  return (req: Request, res: Response, next: NextFunction): void => {
+    if (!req.admin) {
+      res.status(401).json({ success: false, message: "Unauthorised — authentication required" });
+      return;
+    }
+
+    if (!allowedRoles.includes(req.admin.role)) {
+      res.status(403).json({
+        success: false,
+        message: `Forbidden — ${req.admin.role} role does not have access to this resource`,
+      });
+      return;
+    }
+
+    next();
+  };
 }

@@ -17,6 +17,9 @@ export interface BandhilkiUser {
   emailSent: boolean;
   avatar: string;
   scanTime?: string;
+  scannedByUserId?: string;
+  scannedByName?: string;
+  scannedAt?: string;
 }
 
 export interface MetricSummary {
@@ -51,6 +54,8 @@ export interface AdminProfile {
   role: string;
   email: string;
   avatar: string;
+  token?: string;
+  is_active?: boolean;
 }
 
 export interface NavItem {

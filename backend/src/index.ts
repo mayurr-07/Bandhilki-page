@@ -10,8 +10,10 @@ import emailRoutes from "./routes/emailRoutes";
 import authRoutes from "./routes/authRoutes";
 import exportRoutes from "./routes/exportRoutes";
 import syncRoutes from "./routes/syncRoutes";
-import { requireAuth } from "./middleware/authMiddleware";
+import { requireAuth, requireRole } from "./middleware/authMiddleware";
 import { closeMailTransporter, initMailService } from "./services/mailService";
+import adminRoutes from "./routes/adminRoutes";
+import { startGoogleAutoSync } from "./services/googleAutoSync";
 
 initMailService();
 
@@ -45,6 +47,8 @@ if (googleSyncMissing) {
   console.warn("⚠️  WARNING: Google Sync credentials incomplete. Sync service may fail.\n");
 } else {
   console.log("✅ Google Sync config verified.\n");
+  // Start automatic background sync
+  startGoogleAutoSync();
 }
 
 const app = express();
@@ -64,13 +68,17 @@ app.get("/", (_req, res) => {
 
 // ─── Public routes ────────────────────────────────────────────────────────────
 app.use("/api/auth", authRoutes);
-app.use("/api/registrations", registrationRoutes);
 
 // ─── Protected routes (JWT required) ─────────────────────────────────────────
 app.use(requireAuth);
 
-app.use("/api/users",         userRoutes);
+app.use("/api/registrations", registrationRoutes);
 app.use("/api/scanner",       scannerRoutes);
+
+// ─── Admin-only routes ───────────────────────────────────────────────────────
+app.use(requireRole(["admin"]));
+app.use("/api/admin",         adminRoutes);
+app.use("/api/users",         userRoutes);
 app.use("/api/email",         emailRoutes);
 app.use("/api/export",        exportRoutes);
 app.use("/api/sync",          syncRoutes);

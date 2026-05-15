@@ -87,25 +87,26 @@ async function verifyQrPayload(rawText: string): Promise<VerifyResponse> {
 
 export function ScannerPage() {
   // ─── Store ───────────────────────────────────────────────────────────────
-  const scannerState    = useBandhilkiStore((s) => s.scannerState);
+  const scannerState = useBandhilkiStore((s) => s.scannerState);
   const setScannerState = useBandhilkiStore((s) => s.setScannerState);
   const duplicateScanCooldown = useBandhilkiStore((s) => s.settings.scanner.duplicateScanCooldown);
+  const admin = useBandhilkiStore((s) => s.admin);
 
   const cooldownRef = useRef(duplicateScanCooldown);
   cooldownRef.current = duplicateScanCooldown;
 
   // ─── Refs ────────────────────────────────────────────────────────────────
-  const scannerRef       = useRef<BrowserQRCodeReader | null>(null);
-  const lastScanned      = useBandhilkiStore((s) => s.lastScanned);
-  const controlsRef      = useRef<IScannerControls | null>(null);
-  const resetTimerRef    = useRef<number | null>(null);
+  const scannerRef = useRef<BrowserQRCodeReader | null>(null);
+  const lastScanned = useBandhilkiStore((s) => s.lastScanned);
+  const controlsRef = useRef<IScannerControls | null>(null);
+  const resetTimerRef = useRef<number | null>(null);
   const lastProcessedRef = useRef<{ value: string; time: number } | null>(null);
-  const isStartingRef    = useRef(false);
-  const isStoppingRef    = useRef(false); // NEW: hard stop lock
-  const verifyingQrsRef  = useRef<Set<string>>(new Set()); // Track in-flight verifications per QR
-  const onScanSuccessRef = useRef<(decodedText: string) => void>(() => {}); // stable ref for callback
-  const hasMountedRef    = useRef(false); // guard against double-init in StrictMode
-  const isMountedRef     = useRef(false); // track actual mount state
+  const isStartingRef = useRef(false);
+  const isStoppingRef = useRef(false); // NEW: hard stop lock
+  const verifyingQrsRef = useRef<Set<string>>(new Set()); // Track in-flight verifications per QR
+  const onScanSuccessRef = useRef<(decodedText: string) => void>(() => { }); // stable ref for callback
+  const hasMountedRef = useRef(false); // guard against double-init in StrictMode
+  const isMountedRef = useRef(false); // track actual mount state
   console.log("[SCANNER] Component render");
 
   const [cameraStatus, setCameraStatus] = useState<CameraStatus>("starting");
@@ -120,7 +121,7 @@ export function ScannerPage() {
 
   // ─── Audio Refs ──────────────────────────────────────────────────────────
   const successAudioRef = useRef<HTMLAudioElement | null>(null);
-  const errorAudioRef   = useRef<HTMLAudioElement | null>(null);
+  const errorAudioRef = useRef<HTMLAudioElement | null>(null);
 
   const scannerSettings = useBandhilkiStore((s) => s.settings.scanner);
 
@@ -167,13 +168,13 @@ export function ScannerPage() {
       console.log("[SCANNER] startScanner skipped — transition in progress", { starting: isStartingRef.current, stopping: isStoppingRef.current });
       return;
     }
-    
+
     isStartingRef.current = true;
     console.log("[SCANNER] startScanner called");
 
     try {
       await stopScanner();
-      
+
       // Safety delay for hardware release
       await new Promise(r => setTimeout(r, 200));
 
@@ -189,7 +190,7 @@ export function ScannerPage() {
       }
 
       console.log("[SCANNER] Initializing BrowserQRCodeReader");
-      const scanner = new BrowserQRCodeReader(undefined, { 
+      const scanner = new BrowserQRCodeReader(undefined, {
         delayBetweenScanAttempts: 50,
         delayBetweenScanSuccess: 500
       });
@@ -279,7 +280,7 @@ export function ScannerPage() {
       console.log("[SCAN] QR detected:", decodedText);
       console.log("[SCAN] callback fired");
       console.log("[SCAN RAW]", decodedText);
-      
+
       const rawValue = decodedText.trim();
       const now = Date.now();
 
@@ -336,7 +337,7 @@ export function ScannerPage() {
         if ((state === "success" || state === "duplicate") && rawUser) {
           console.log("[SCANNER] Syncing attendee data to store:", (rawUser as any).name);
           useBandhilkiStore.setState((prev) => ({
-            users: state === "success" 
+            users: state === "success"
               ? prev.users.map((u) => (u.id === (rawUser as any).id ? { ...u, status: "present" } : u))
               : prev.users,
             lastScanned: rawUser as any,
@@ -366,7 +367,7 @@ export function ScannerPage() {
         console.error("[VERIFY ERROR]", err);
         setScannerState("invalid");
         playScannerSound("error");
-        
+
         // Error reset timer
         resetTimerRef.current = window.setTimeout(() => {
           setScannerState("ready");
@@ -397,7 +398,7 @@ export function ScannerPage() {
 
     // Preload sounds
     successAudioRef.current = new Audio("/sounds/success.wav");
-    errorAudioRef.current   = new Audio("/sounds/error.wav");
+    errorAudioRef.current = new Audio("/sounds/error.wav");
 
     setScannerState("ready");
     void startScanner();
@@ -407,7 +408,7 @@ export function ScannerPage() {
       // We only stop if we are actually unmounting for real (not StrictMode dev double-fire)
       // but in production, we always stop. In dev, hasMountedRef.current = false
       // would allow re-init, but we want to prevent rapid stop/start.
-      
+
       // Let's keep it simple: always stop on unmount, but the locks in start/stop
       // will prevent the race condition.
       console.log("[SCANNER] Unmount Cleanup running");
@@ -420,10 +421,10 @@ export function ScannerPage() {
   const statusCopy = useMemo(() => {
     if (cameraStatus !== "live" && cameraStatus !== "starting") {
       const errMap: Record<string, { title: string; sub: string; icon: React.ComponentType<{ className?: string }> }> = {
-        "permission-denied": { title: "Permission Denied",  sub: "Camera access is required to scan QR codes.", icon: ShieldAlert },
-        "unavailable":       { title: "No Camera Found",    sub: "Unable to detect any camera hardware.", icon: Camera },
-        "in-use":            { title: "Camera In Use",      sub: "Camera is locked by another application.", icon: AlertTriangle },
-        "error":             { title: "Scanner Error",      sub: "Failed to initialise the camera subsystem.", icon: ShieldAlert },
+        "permission-denied": { title: "Permission Denied", sub: "Camera access is required to scan QR codes.", icon: ShieldAlert },
+        "unavailable": { title: "No Camera Found", sub: "Unable to detect any camera hardware.", icon: Camera },
+        "in-use": { title: "Camera In Use", sub: "Camera is locked by another application.", icon: AlertTriangle },
+        "error": { title: "Scanner Error", sub: "Failed to initialise the camera subsystem.", icon: ShieldAlert },
       };
       const info = errMap[cameraStatus] ?? { title: "Scanner Offline", sub: "Something went wrong.", icon: ShieldAlert };
       return { ...info, tone: "border-rose-500/30 bg-rose-500/10 shadow-[0_0_34px_rgba(244,63,94,0.18)]" };
@@ -433,31 +434,31 @@ export function ScannerPage() {
     const email = lastScanned?.email;
 
     const stateMap: Record<ScannerState, { title: string; sub: string; icon: React.ComponentType<{ className?: string }>; tone: string; email?: string }> = {
-      success:   { 
-        title: name ? `✓ ${name}` : "Access Granted", 
-        sub: "Marked Present", 
+      success: {
+        title: name ? `✓ ${name}` : "Access Granted",
+        sub: "Marked Present",
         email,
-        icon: CheckCircle2, 
-        tone: "border-emerald-500/40 bg-emerald-500/10 shadow-[0_0_40px_rgba(16,185,129,0.35)]" 
+        icon: CheckCircle2,
+        tone: "border-emerald-500/40 bg-emerald-500/10 shadow-[0_0_40px_rgba(16,185,129,0.35)]"
       },
-      duplicate: { 
-        title: name ? `⚠ ${name}` : "Duplicate Scan", 
-        sub: "Already Checked In", 
+      duplicate: {
+        title: name ? `⚠ ${name}` : "Duplicate Scan",
+        sub: "Already Checked In",
         email,
-        icon: Clock3,       
-        tone: "border-amber-500/40 bg-amber-500/10 shadow-[0_0_40px_rgba(245,158,11,0.35)]" 
+        icon: Clock3,
+        tone: "border-amber-500/40 bg-amber-500/10 shadow-[0_0_40px_rgba(245,158,11,0.35)]"
       },
-      invalid:   { 
-        title: "Invalid QR",      
-        sub: "Not Authorized", 
-        icon: AlertTriangle, 
-        tone: "border-rose-500/40 bg-rose-500/10 shadow-[0_0_40px_rgba(244,63,94,0.35)]" 
+      invalid: {
+        title: "Invalid QR",
+        sub: "Not Authorized",
+        icon: AlertTriangle,
+        tone: "border-rose-500/40 bg-rose-500/10 shadow-[0_0_40px_rgba(244,63,94,0.35)]"
       },
-      ready:     { 
-        title: cameraStatus === "live" ? "Ready to Scan" : "Starting…", 
-        sub: "No attendee scanned yet", 
-        icon: ScanLine, 
-        tone: "border-fuchsia-500/20 bg-white/[0.035] shadow-[0_0_34px_rgba(217,70,239,0.12)]" 
+      ready: {
+        title: cameraStatus === "live" ? "Ready to Scan" : "Starting…",
+        sub: "No attendee scanned yet",
+        icon: ScanLine,
+        tone: "border-fuchsia-500/20 bg-white/[0.035] shadow-[0_0_34px_rgba(217,70,239,0.12)]"
       },
     };
     return stateMap[scannerState];
@@ -538,7 +539,7 @@ export function ScannerPage() {
           </motion.div>
 
           <div className="rounded-xl border border-white/8 bg-black/40 p-3 text-center">
-            <p className="text-[10px] text-zinc-400 uppercase tracking-widest font-bold">Scanner Assistant</p>
+            <p className="text-[10px] text-zinc-400 uppercase tracking-widest font-bold">Scanner: {admin.name}</p>
             <p className="text-[9px] text-zinc-500 mt-0.5">Scan BANDHILKI QR codes for fast entry.</p>
           </div>
         </div>
@@ -581,7 +582,7 @@ export function ScannerPage() {
           <div className="flex flex-col gap-6">
             <div className="scanner-frame relative min-h-[600px] w-full overflow-hidden rounded-[32px] border border-rose-500/30 bg-black shadow-[0_0_60px_rgba(244,63,94,0.18)]">
               <video id={SCANNER_ELEMENT_ID} autoPlay playsInline muted />
-              
+
               <div className="pointer-events-none absolute inset-8 sm:inset-10 rounded-[28px] border border-dashed border-white/20 z-10" />
 
               <div className="absolute right-6 top-6 z-20 flex flex-col items-end gap-2">

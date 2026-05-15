@@ -1,6 +1,7 @@
+import { apiFetch } from "./api";
 import type { BandhilkiUser } from "../types";
 
-const API_BASE_URL = (import.meta as unknown as { env: Record<string, string> }).env?.VITE_NEON_API_URL || "/api";
+// No unused constants here
 
 export interface NeonApiResponse {
   success: boolean;
@@ -14,30 +15,14 @@ export interface NeonApiResponse {
  */
 export async function fetchRegistrations(): Promise<NeonApiResponse> {
   try {
-    // In production, this hits your Neon-backed API endpoint
-    const response = await fetch(`${API_BASE_URL}/registrations`, {
-      method: "GET",
-      headers: {
-        "Content-Type": "application/json",
-        // Add auth token if needed
-        // "Authorization": `Bearer ${getAuthToken()}`,
-      },
-    });
+    const res = await apiFetch<BandhilkiUser[]>("/registrations");
 
-    if (!response.ok) {
-      throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+    if (!res.success || !res.data) {
+      throw new Error(res.message || "Failed to fetch registrations");
     }
 
-    const rawData = await response.json();
-
-    // Validate and normalize data
-    if (!Array.isArray(rawData)) {
-      throw new Error("Invalid response format: expected array");
-    }
-
-    const normalizedUsers: BandhilkiUser[] = rawData
-      .filter((item): item is Record<string, unknown> => typeof item === "object" && item !== null)
-      .map((item) => ({
+    const normalizedUsers: BandhilkiUser[] = res.data
+      .map((item: any) => ({
         id: String(item.id ?? ""),
         name: String(item.name ?? "Unknown"),
         mobile: String(item.mobile ?? ""),
@@ -52,8 +37,11 @@ export async function fetchRegistrations(): Promise<NeonApiResponse> {
         emailSent: Boolean(item.email_sent ?? item.emailSent),
         avatar: String(item.avatar ?? (typeof item.name === "string" ? item.name.charAt(0).toUpperCase() : "U")),
         scanTime: item.scan_time ?? item.scanTime ? String(item.scan_time ?? item.scanTime) : undefined,
+        scannedByUserId: item.scanned_by_user_id,
+        scannedByName: item.scanned_by_name,
+        scannedAt: item.scanned_at,
       }))
-      .filter((user) => user.id && user.name); // Filter out invalid entries
+      .filter((user) => user.id && user.name);
 
     return {
       success: true,

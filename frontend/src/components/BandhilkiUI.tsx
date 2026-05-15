@@ -30,6 +30,7 @@ import {
   X,
   CheckCircle2,
   AlertTriangle,
+  User,
 } from "lucide-react";
 import {
   type ButtonHTMLAttributes,
@@ -61,6 +62,7 @@ const iconMap = {
   scanner: QrCode,
   settings: Settings,
   logout: LogOut,
+  profile: User,
 } as const;
 
 export const navItems: NavItem[] = [
@@ -68,8 +70,9 @@ export const navItems: NavItem[] = [
   { label: "Registrations", path: "/registrations", icon: "registrations" },
   { label: "Selected", path: "/selected", icon: "selected" },
   { label: "Waiting", path: "/waiting", icon: "waiting" },
-  { label: "Present", path: "/present", icon: "present" },
+  { label: "Present Attendees", path: "/present", icon: "present" },
   { label: "Scanner", path: "/scanner", icon: "scanner" },
+  { label: "Profile", path: "/profile", icon: "profile" },
   { label: "Settings", path: "/settings", icon: "settings" },
   { label: "Logout", path: "/login", icon: "logout" },
 ];
@@ -208,7 +211,7 @@ export function Modal({
 
 export function Sidebar({ admin }: { admin: AdminProfile }) {
   const navigate = useNavigate();
-  const logout   = useAuthStore((s) => s.logout);
+  const logout = useAuthStore((s) => s.logout);
 
   const handleLogout = () => {
     void logout().then(() => navigate("/login", { replace: true }));
@@ -228,10 +231,37 @@ export function Sidebar({ admin }: { admin: AdminProfile }) {
       </div>
 
       <nav className="min-h-0 flex-1 space-y-1.5 overflow-y-auto pr-1 custom-scrollbar">
-        {navItems.map((item, index) => {
-          const Icon = iconMap[item.icon as keyof typeof iconMap] ?? Circle;
-          // Logout item gets special click handler
-          if (item.icon === "logout") {
+        {navItems
+          .filter((item) => {
+            if (admin.role === "scanner") {
+              return ["Scanner", "Present Attendees", "Profile", "Logout"].includes(item.label);
+            }
+            // Hide scanner-only items for admin? No, admin might want them.
+            // But admin usually sees everything.
+            // Requirement says Admin: see everything.
+            return true;
+          })
+          .map((item, index) => {
+            const Icon = iconMap[item.icon as keyof typeof iconMap] ?? Circle;
+            // Logout item gets special click handler
+            if (item.icon === "logout") {
+              return (
+                <motion.div
+                  key={item.path}
+                  initial={{ opacity: 0, x: -10 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ delay: index * 0.04, ...motionSpring }}
+                >
+                  <button
+                    onClick={handleLogout}
+                    className="group flex w-full items-center gap-3 rounded-2xl border border-transparent px-4 py-3 text-sm text-zinc-400 transition-all duration-300 hover:border-rose-500/20 hover:bg-rose-500/5 hover:text-rose-300"
+                  >
+                    <Icon className="h-4 w-4 shrink-0" />
+                    <span className="truncate">{item.label}</span>
+                  </button>
+                </motion.div>
+              );
+            }
             return (
               <motion.div
                 key={item.path}
@@ -239,40 +269,23 @@ export function Sidebar({ admin }: { admin: AdminProfile }) {
                 animate={{ opacity: 1, x: 0 }}
                 transition={{ delay: index * 0.04, ...motionSpring }}
               >
-                <button
-                  onClick={handleLogout}
-                  className="group flex w-full items-center gap-3 rounded-2xl border border-transparent px-4 py-3 text-sm text-zinc-400 transition-all duration-300 hover:border-rose-500/20 hover:bg-rose-500/5 hover:text-rose-300"
+                <NavLink
+                  to={item.path}
+                  className={({ isActive }) =>
+                    cn(
+                      "group flex items-center gap-3 rounded-2xl px-4 py-3 text-sm transition-all duration-300",
+                      isActive
+                        ? "border border-rose-500/25 bg-gradient-to-r from-rose-600/20 to-fuchsia-600/15 text-white shadow-[0_0_22px_rgba(239,68,68,0.18)]"
+                        : "border border-transparent text-zinc-400 hover:border-white/8 hover:bg-white/[0.03] hover:text-white"
+                    )
+                  }
                 >
                   <Icon className="h-4 w-4 shrink-0" />
                   <span className="truncate">{item.label}</span>
-                </button>
+                </NavLink>
               </motion.div>
             );
-          }
-          return (
-            <motion.div
-              key={item.path}
-              initial={{ opacity: 0, x: -10 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ delay: index * 0.04, ...motionSpring }}
-            >
-              <NavLink
-                to={item.path}
-                className={({ isActive }) =>
-                  cn(
-                    "group flex items-center gap-3 rounded-2xl px-4 py-3 text-sm transition-all duration-300",
-                    isActive
-                      ? "border border-rose-500/25 bg-gradient-to-r from-rose-600/20 to-fuchsia-600/15 text-white shadow-[0_0_22px_rgba(239,68,68,0.18)]"
-                      : "border border-transparent text-zinc-400 hover:border-white/8 hover:bg-white/[0.03] hover:text-white"
-                  )
-                }
-              >
-                <Icon className="h-4 w-4 shrink-0" />
-                <span className="truncate">{item.label}</span>
-              </NavLink>
-            </motion.div>
-          );
-        })}
+          })}
       </nav>
 
       <div className="mt-4 shrink-0 rounded-2xl border border-white/8 bg-white/[0.03] p-4">
@@ -382,24 +395,34 @@ export function AnalyticsCard({
   action,
   children,
   className,
+  compact = false,
 }: {
   title: string;
   subtitle?: string;
   action?: ReactNode;
   children: ReactNode;
   className?: string;
+  compact?: boolean;
 }) {
   return (
     <motion.section
-      className={cn("glass-panel flex flex-col rounded-[28px] p-4 sm:p-5 lg:p-6", className)}
+      className={cn(
+        "glass-panel flex flex-col rounded-[24px]",
+        compact ? "p-3 sm:p-3.5" : "p-4 sm:p-5 lg:p-6",
+        className
+      )}
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.35 }}
     >
-      <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+      <div className={cn("flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between", compact ? "mb-3" : "mb-5")}>
         <div className="min-w-0">
-          <h3 className="truncate text-base font-bold text-white sm:text-lg">{title}</h3>
-          {subtitle ? <p className="mt-0.5 truncate text-xs text-zinc-500 sm:text-sm">{subtitle}</p> : null}
+          <h3 className={cn("truncate font-bold text-white", compact ? "text-sm" : "text-base sm:text-lg")}>{title}</h3>
+          {subtitle ? (
+            <p className={cn("mt-0.5 truncate text-zinc-500", compact ? "text-[10px] uppercase tracking-wider text-zinc-600" : "text-xs sm:text-sm")}>
+              {subtitle}
+            </p>
+          ) : null}
         </div>
         {action ? <div className="shrink-0">{action}</div> : null}
       </div>
@@ -662,13 +685,17 @@ export function EmptyState({ title, subtitle }: { title: string; subtitle: strin
 
 export function ActivitySummaryCard({ icon, title, value, caption }: { icon: ReactNode; title: string; value: string; caption: string }) {
   return (
-    <div className="rounded-[24px] border border-white/8 bg-white/[0.03] p-4">
-      <div className="mb-4 inline-flex h-11 w-11 items-center justify-center rounded-2xl border border-white/10 bg-black/20 text-white">
-        {icon}
+    <div className="flex items-center gap-3 rounded-[20px] border border-white/8 bg-white/[0.03] p-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
+      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-black/20 text-white">
+        <div className="scale-75">{icon}</div>
       </div>
-      <p className="text-sm text-zinc-400">{title}</p>
-      <p className="mt-2 text-3xl font-semibold text-white">{value}</p>
-      <p className="mt-2 text-sm text-zinc-500">{caption}</p>
+      <div className="min-w-0 flex-1">
+        <p className="text-[10px] font-bold uppercase tracking-widest text-zinc-500">{title}</p>
+        <div className="flex items-baseline gap-1.5 mt-0.5">
+          <span className="text-xl font-black tracking-tight text-white">{value}</span>
+          {caption && <span className="truncate text-[10px] text-zinc-600 font-medium">{caption}</span>}
+        </div>
+      </div>
     </div>
   );
 }

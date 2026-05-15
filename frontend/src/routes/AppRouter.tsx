@@ -8,6 +8,7 @@ import { SelectedPage } from "../pages/SelectedPage";
 import { WaitingPage } from "../pages/WaitingPage";
 import { PresentPage } from "../pages/PresentPage";
 import { ScannerPage } from "../pages/ScannerPage";
+import { ScannerProfilePage } from "../pages/ScannerProfilePage";
 import { SettingsPage } from "../pages/SettingsPage";
 import { CameraDebugPage } from "../pages/CameraDebugPage";
 import { RequireAuth } from "../components/RequireAuth";
@@ -37,13 +38,14 @@ export function AppRouter() {
         <Route path="/login" element={<LoginPage />} />
 
         {/* Protected */}
-        <Route path="/dashboard"     element={<RequireAuth><DashboardPage /></RequireAuth>} />
-        <Route path="/registrations" element={<RequireAuth><RegistrationsPage /></RequireAuth>} />
-        <Route path="/selected"      element={<RequireAuth><SelectedPage /></RequireAuth>} />
-        <Route path="/waiting"       element={<RequireAuth><WaitingPage /></RequireAuth>} />
-        <Route path="/present"       element={<RequireAuth><PresentPage /></RequireAuth>} />
-        <Route path="/scanner"       element={<RequireAuth><ScannerPage /></RequireAuth>} />
-        <Route path="/settings"      element={<RequireAuth><SettingsPage /></RequireAuth>} />
+        <Route path="/dashboard"     element={<RequireAuth allowedRoles={["admin"]}><DashboardPage /></RequireAuth>} />
+        <Route path="/registrations" element={<RequireAuth allowedRoles={["admin"]}><RegistrationsPage /></RequireAuth>} />
+        <Route path="/selected"      element={<RequireAuth allowedRoles={["admin"]}><SelectedPage /></RequireAuth>} />
+        <Route path="/waiting"       element={<RequireAuth allowedRoles={["admin"]}><WaitingPage /></RequireAuth>} />
+        <Route path="/present"       element={<RequireAuth allowedRoles={["admin", "scanner"]}><PresentPage /></RequireAuth>} />
+        <Route path="/scanner"       element={<RequireAuth allowedRoles={["admin", "scanner"]}><ScannerPage /></RequireAuth>} />
+        <Route path="/profile"       element={<RequireAuth allowedRoles={["admin", "scanner"]}><ScannerProfilePage /></RequireAuth>} />
+        <Route path="/settings"      element={<RequireAuth allowedRoles={["admin"]}><SettingsPage /></RequireAuth>} />
         <Route path="/camera-debug"  element={<CameraDebugPage />} />
 
         <Route path="*" element={<Navigate to="/" replace />} />

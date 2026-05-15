@@ -29,10 +29,13 @@ CREATE TABLE users (
   status        user_status NOT NULL DEFAULT 'registration',
   qr_generated  BOOLEAN NOT NULL DEFAULT FALSE,
   email_sent    BOOLEAN NOT NULL DEFAULT FALSE,
-  avatar        VARCHAR(10),
-  scan_time     TIMESTAMPTZ,
-  qr_token      TEXT UNIQUE,
-  created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  avatar              VARCHAR(10),
+  scan_time           TIMESTAMPTZ,
+  scanned_by_user_id  UUID,
+  scanned_by_name     TEXT,
+  scanned_at          TIMESTAMPTZ,
+  qr_token            TEXT UNIQUE,
+  created_at          TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 -- Performance indexes for 8k-9k+ registrations

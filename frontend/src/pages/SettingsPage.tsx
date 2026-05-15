@@ -1,6 +1,6 @@
 import { AnimatePresence } from "framer-motion";
-import { CheckCircle2, Mail, Shield } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { CheckCircle2, Mail, Shield, UserPlus, Edit, Trash2, Key, Power, PowerOff, AlertTriangle } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { cn } from "../utils/cn";
 import {
   AnalyticsCard,
@@ -10,6 +10,7 @@ import {
 } from "../components/BandhilkiUI";
 import { DashboardLayout } from "../layouts/DashboardLayout";
 import { useBandhilkiStore } from "../store/useBandhilkiStore";
+import { apiFetch } from "../services/api";
 
 function Toggle({
   checked,
@@ -52,6 +53,18 @@ export function SettingsPage() {
   const updateScannerSettings = useBandhilkiStore((state) => state.updateScannerSettings);
   const updateRegistrationSettings = useBandhilkiStore((state) => state.updateRegistrationSettings);
   const sendTestEmail = useBandhilkiStore((state) => state.sendTestEmail);
+  const scanners = useBandhilkiStore((state) => state.scanners);
+  const fetchScanners = useBandhilkiStore((state) => state.fetchScanners);
+  const createScanner = useBandhilkiStore((state) => state.createScanner);
+  const updateScanner = useBandhilkiStore((state) => state.updateScanner);
+  const resetScannerPassword = useBandhilkiStore((state) => state.resetScannerPassword);
+  const deleteScanner = useBandhilkiStore((state) => state.deleteScanner);
+
+  useEffect(() => {
+    if (admin.role === "admin") {
+      void fetchScanners();
+    }
+  }, [admin.role, fetchScanners]);
 
   // FIX #1: Controlled state instead of defaultValue
   const [name, setName] = useState(admin.name);
@@ -65,7 +78,18 @@ export function SettingsPage() {
   const [testEmailAddress, setTestEmailAddress] = useState("");
   const [isSendingTest, setIsSendingTest] = useState(false);
 
-  // Toast system
+  // Scanner management state
+  const [scannerModalOpen, setScannerModalOpen] = useState(false);
+  const [editingScanner, setEditingScanner] = useState<any>(null);
+  const [scannerName, setScannerName] = useState("");
+  const [scannerEmail, setScannerEmail] = useState("");
+  const [scannerPassword, setScannerPassword] = useState("");
+  const [isSubmittingScanner, setIsSubmittingScanner] = useState(false);
+  const [resetPasswordModalOpen, setResetPasswordModalOpen] = useState(false);
+  const [newPassword, setNewPassword] = useState("");
+  const [deleteScannerModalOpen, setDeleteScannerModalOpen] = useState(false);
+  const [scannerToDelete, setScannerToDelete] = useState<any>(null);
+
   const [toast, setToast] = useState<{ message: string; type: "success" | "error" | "warning" } | null>(null);
   const toastRef = useRef<number | null>(null);
 
@@ -82,6 +106,25 @@ export function SettingsPage() {
       toastRef.current = null;
     }
   }, []);
+
+  const [autoSyncStatus, setAutoSyncStatus] = useState<any>(null);
+
+  const fetchSyncStatus = useCallback(async () => {
+    try {
+      const res = await apiFetch<any>("/sync/status");
+      if (res.success) {
+        setAutoSyncStatus(res.data);
+      }
+    } catch {
+      // Fail silently for background status
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchSyncStatus();
+    const interval = setInterval(fetchSyncStatus, 15000);
+    return () => clearInterval(interval);
+  }, [fetchSyncStatus]);
 
   useEffect(() => {
     return () => {
@@ -163,36 +206,87 @@ export function SettingsPage() {
     }
   }, [sendTestEmail, testEmailAddress, showToast]);
 
+  const handleScannerSubmit = async () => {
+    if (!scannerName.trim() || !scannerEmail.trim()) {
+      showToast("Name and email are required", "error");
+      return;
+    }
+    if (!editingScanner && (!scannerPassword || scannerPassword.length < 6)) {
+      showToast("Password required (min 6 chars)", "error");
+      return;
+    }
+
+    setIsSubmittingScanner(true);
+    try {
+      if (editingScanner) {
+        await updateScanner(editingScanner.id, {
+          name: scannerName.trim(),
+          email: scannerEmail.trim(),
+        });
+        showToast("Scanner updated successfully");
+      } else {
+        await createScanner({
+          name: scannerName.trim(),
+          email: scannerEmail.trim(),
+          password: scannerPassword,
+        });
+        showToast("Scanner account created");
+      }
+      setScannerModalOpen(false);
+      setEditingScanner(null);
+      setScannerName("");
+      setScannerEmail("");
+      setScannerPassword("");
+    } catch (err: any) {
+      showToast(err.message || "Failed to save scanner", "error");
+    } finally {
+      setIsSubmittingScanner(false);
+    }
+  };
+
+  const handleToggleScannerStatus = async (scanner: any) => {
+    try {
+      await updateScanner(scanner.id, { is_active: !scanner.is_active });
+      showToast(`Scanner ${scanner.is_active ? "disabled" : "enabled"}`);
+    } catch (err: any) {
+      showToast(err.message || "Failed to update status", "error");
+    }
+  };
+
+  const handleResetPassword = async () => {
+    if (!newPassword || newPassword.length < 6) {
+      showToast("Password required (min 6 chars)", "error");
+      return;
+    }
+    try {
+      await resetScannerPassword(editingScanner.id, newPassword);
+      showToast("Password reset successfully");
+      setResetPasswordModalOpen(false);
+      setNewPassword("");
+    } catch (err: any) {
+      showToast(err.message || "Failed to reset password", "error");
+    }
+  };
+
+  const handleDeleteScanner = async () => {
+    try {
+      await deleteScanner(scannerToDelete.id);
+      showToast("Scanner account deleted");
+      setDeleteScannerModalOpen(false);
+      setScannerToDelete(null);
+    } catch (err: any) {
+      showToast(err.message || "Failed to delete scanner", "error");
+    }
+  };
+
   // FIX #9: Real system status
-  const systemStatus = useMemo(() => [
-    {
-      label: "Scanner Sync",
-      value: settings.scanner.autoMarkPresent ? "Auto-Mark Enabled" : "Manual Mode",
-    },
-    {
-      label: "Mail Delivery",
-      value: settings.email.autoInviteEnabled ? "Auto-Invite Active" : "Manual Only",
-    },
-  ], [settings]);
+
 
   return (
     <DashboardLayout
       title="Settings"
       subtitle="Control admin profile, theme preferences, notifications, and email delivery settings."
-      rightPanel={
-        <div className="space-y-4">
-          <AnalyticsCard title="System Status" subtitle="All premium modules status.">
-            <div className="grid gap-3">
-              {systemStatus.map(({ label, value }) => (
-                <div key={label} className="rounded-[24px] border border-white/8 bg-white/[0.03] p-4">
-                  <p className="text-xs uppercase tracking-[0.18em] text-zinc-500">{label}</p>
-                  <p className="mt-3 text-base text-white">{value}</p>
-                </div>
-              ))}
-            </div>
-          </AnalyticsCard>
-        </div>
-      }
+
     >
       <div className="grid gap-4 xl:grid-cols-2">
         {/* Admin Profile */}
@@ -347,6 +441,167 @@ export function SettingsPage() {
             />
           </div>
         </AnalyticsCard>
+
+        {/* Google Auto Sync Status */}
+        <AnalyticsCard 
+          title="Google Auto Sync" 
+          subtitle="Real-time background synchronization for Google Form submissions."
+          compact
+        >
+          <div className="space-y-4">
+            <div className="flex items-center justify-between rounded-[24px] border border-white/8 bg-white/[0.03] p-4">
+              <div className="flex items-center gap-3">
+                <div className={cn(
+                  "h-2.5 w-2.5 rounded-full",
+                  autoSyncStatus?.isRunning ? "bg-emerald-500 animate-pulse shadow-[0_0_8px_rgba(16,185,129,0.5)]" : "bg-zinc-500"
+                )} />
+                <span className="text-sm font-medium text-white">
+                  {autoSyncStatus?.isRunning ? "Running" : autoSyncStatus?.configValid === false ? "Missing Config" : "Stopped"}
+                </span>
+              </div>
+              <span className="text-[10px] font-bold uppercase tracking-widest text-zinc-500">Every 15 Sec</span>
+            </div>
+
+            {!autoSyncStatus?.configValid && (
+              <div className="flex items-start gap-3 rounded-[24px] border border-amber-500/20 bg-amber-500/5 p-4">
+                <AlertTriangle className="h-5 w-5 shrink-0 text-amber-400" />
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold text-amber-200">Missing Configuration</p>
+                  <p className="mt-1 text-[10px] text-amber-200/60 leading-relaxed">
+                    Set GOOGLE_SHEET_ID and Service Account variables in .env to enable auto-sync.
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {autoSyncStatus?.configValid && (
+              <div className="grid grid-cols-2 gap-3">
+                <div className="rounded-[24px] border border-white/8 bg-white/[0.03] p-3 text-center">
+                  <p className="text-[10px] font-bold uppercase tracking-widest text-zinc-500">Last Sync</p>
+                  <p className="mt-1 text-sm font-semibold text-white">
+                    {autoSyncStatus?.lastSync ? new Date(autoSyncStatus.lastSync).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : "--:--"}
+                  </p>
+                </div>
+                <div className="rounded-[24px] border border-white/8 bg-white/[0.03] p-3 text-center">
+                  <p className="text-[10px] font-bold uppercase tracking-widest text-zinc-500">Imported</p>
+                  <p className="mt-1 text-sm font-semibold text-rose-300">
+                    {autoSyncStatus?.lastImported ?? 0} new
+                  </p>
+                </div>
+              </div>
+            )}
+            
+            {autoSyncStatus?.error && (
+              <p className="px-1 text-[10px] text-rose-400/80 italic break-words">
+                Last Error: {autoSyncStatus.error}
+              </p>
+            )}
+          </div>
+        </AnalyticsCard>
+
+        {/* Scanner Staff Management */}
+        <AnalyticsCard
+          title="Scanner Staff"
+          subtitle="Manage scanner-only accounts for event check-in staff."
+          className="xl:col-span-2"
+          action={
+            <PremiumButton
+              size="sm"
+              onClick={() => {
+                setEditingScanner(null);
+                setScannerName("");
+                setScannerEmail("");
+                setScannerPassword("");
+                setScannerModalOpen(true);
+              }}
+            >
+              <UserPlus className="h-4 w-4" /> Add Scanner
+            </PremiumButton>
+          }
+        >
+          <div className="overflow-hidden rounded-[24px] border border-white/8 bg-white/[0.02]">
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-white/8 bg-white/[0.03] text-xs uppercase tracking-wider text-zinc-500">
+                <tr>
+                  <th className="px-6 py-4 font-medium">Name</th>
+                  <th className="px-6 py-4 font-medium">Email</th>
+                  <th className="px-6 py-4 font-medium text-center">Scans</th>
+                  <th className="px-6 py-4 font-medium text-center">Status</th>
+                  <th className="px-6 py-4 font-medium text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/4">
+                {scanners.length > 0 ? (
+                  scanners.map((s) => (
+                    <tr key={s.id} className="hover:bg-white/[0.02]">
+                      <td className="px-6 py-4 font-medium text-white">{s.name}</td>
+                      <td className="px-6 py-4 text-zinc-400">{s.email}</td>
+                      <td className="px-6 py-4 text-center">
+                        <span className="rounded-lg bg-white/5 px-2 py-1 text-xs text-rose-300">
+                          {s.scan_count || 0}
+                        </span>
+                      </td>
+                      <td className="px-6 py-4 text-center">
+                        <span className={cn(
+                          "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider",
+                          s.is_active ? "bg-emerald-500/10 text-emerald-400" : "bg-rose-500/10 text-rose-400"
+                        )}>
+                          {s.is_active ? <Power className="h-2.5 w-2.5" /> : <PowerOff className="h-2.5 w-2.5" />}
+                          {s.is_active ? "Active" : "Disabled"}
+                        </span>
+                      </td>
+                      <td className="px-6 py-4 text-right">
+                        <div className="flex justify-end gap-2">
+                          <button
+                            onClick={() => {
+                              setEditingScanner(s);
+                              setScannerName(s.name);
+                              setScannerEmail(s.email);
+                              setScannerModalOpen(true);
+                            }}
+                            className="p-1.5 text-zinc-500 hover:text-white"
+                          >
+                            <Edit className="h-4 w-4" />
+                          </button>
+                          <button
+                            onClick={() => {
+                              setEditingScanner(s);
+                              setResetPasswordModalOpen(true);
+                            }}
+                            className="p-1.5 text-zinc-500 hover:text-amber-400"
+                          >
+                            <Key className="h-4 w-4" />
+                          </button>
+                          <button
+                            onClick={() => handleToggleScannerStatus(s)}
+                            className={cn("p-1.5", s.is_active ? "text-emerald-500/50 hover:text-rose-500" : "text-rose-500/50 hover:text-emerald-500")}
+                          >
+                            {s.is_active ? <PowerOff className="h-4 w-4" /> : <Power className="h-4 w-4" />}
+                          </button>
+                          <button
+                            onClick={() => {
+                              setScannerToDelete(s);
+                              setDeleteScannerModalOpen(true);
+                            }}
+                            className="p-1.5 text-zinc-500 hover:text-rose-500"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                ) : (
+                  <tr>
+                    <td colSpan={5} className="px-6 py-12 text-center text-zinc-500 italic">
+                      No scanner staff accounts found.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </AnalyticsCard>
       </div>
 
       {/* Test Email Modal */}
@@ -385,6 +640,122 @@ export function SettingsPage() {
               }}
               disabled={isSendingTest}
             >
+              Cancel
+            </PremiumButton>
+          </div>
+        </div>
+      </PremiumModal>
+
+      {/* Add/Edit Scanner Modal */}
+      <PremiumModal
+        isOpen={scannerModalOpen}
+        onClose={() => setScannerModalOpen(false)}
+        title={editingScanner ? "Edit Scanner" : "Add New Scanner"}
+        subtitle="Credentials for event check-in staff."
+        size="sm"
+      >
+        <div className="space-y-5">
+          <label className="block">
+            <span className="mb-2 block text-sm text-zinc-400">Full Name</span>
+            <input
+              value={scannerName}
+              onChange={(e) => setScannerName(e.target.value)}
+              placeholder="e.g. Priya Patil"
+              className="h-12 w-full rounded-2xl border border-white/10 bg-white/[0.03] px-4 text-white outline-none focus:border-fuchsia-500/40"
+            />
+          </label>
+          <label className="block">
+            <span className="mb-2 block text-sm text-zinc-400">Email Address</span>
+            <input
+              value={scannerEmail}
+              onChange={(e) => setScannerEmail(e.target.value)}
+              type="email"
+              placeholder="priya@bandhilki.com"
+              className="h-12 w-full rounded-2xl border border-white/10 bg-white/[0.03] px-4 text-white outline-none focus:border-fuchsia-500/40"
+            />
+          </label>
+          {!editingScanner && (
+            <label className="block">
+              <span className="mb-2 block text-sm text-zinc-400">Password</span>
+              <input
+                value={scannerPassword}
+                onChange={(e) => setScannerPassword(e.target.value)}
+                type="password"
+                placeholder="Minimum 6 characters"
+                className="h-12 w-full rounded-2xl border border-white/10 bg-white/[0.03] px-4 text-white outline-none focus:border-fuchsia-500/40"
+              />
+            </label>
+          )}
+          <div className="flex gap-3">
+            <PremiumButton
+              className="flex-1 justify-center"
+              onClick={handleScannerSubmit}
+              disabled={isSubmittingScanner}
+            >
+              {isSubmittingScanner ? "Saving..." : editingScanner ? "Update Account" : "Create Account"}
+            </PremiumButton>
+            <PremiumButton
+              variant="ghost"
+              className="flex-1 justify-center"
+              onClick={() => setScannerModalOpen(false)}
+            >
+              Cancel
+            </PremiumButton>
+          </div>
+        </div>
+      </PremiumModal>
+
+      {/* Reset Password Modal */}
+      <PremiumModal
+        isOpen={resetPasswordModalOpen}
+        onClose={() => setResetPasswordModalOpen(false)}
+        title="Reset Password"
+        subtitle={`New password for ${editingScanner?.name}`}
+        size="sm"
+      >
+        <div className="space-y-5">
+          <label className="block">
+            <span className="mb-2 block text-sm text-zinc-400">New Password</span>
+            <input
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              type="password"
+              placeholder="Minimum 6 characters"
+              className="h-12 w-full rounded-2xl border border-white/10 bg-white/[0.03] px-4 text-white outline-none focus:border-fuchsia-500/40"
+            />
+          </label>
+          <div className="flex gap-3">
+            <PremiumButton className="flex-1 justify-center" onClick={handleResetPassword}>
+              Reset Password
+            </PremiumButton>
+            <PremiumButton variant="ghost" className="flex-1 justify-center" onClick={() => setResetPasswordModalOpen(false)}>
+              Cancel
+            </PremiumButton>
+          </div>
+        </div>
+      </PremiumModal>
+
+      {/* Delete Scanner Modal */}
+      <PremiumModal
+        isOpen={deleteScannerModalOpen}
+        onClose={() => setDeleteScannerModalOpen(false)}
+        title="Delete Scanner Account"
+        subtitle="This action is permanent and will revoke access immediately."
+        size="sm"
+      >
+        <div className="space-y-5">
+          <div className="rounded-[24px] border border-rose-500/20 bg-rose-500/5 p-5 text-center">
+            <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-rose-500/30 bg-black/40 text-rose-300">
+              <AlertTriangle className="h-6 w-6" />
+            </div>
+            <p className="text-lg font-semibold text-white">Delete {scannerToDelete?.name}?</p>
+            <p className="mt-2 text-sm text-zinc-400">Historical scan data will be preserved, but the account will be deleted.</p>
+          </div>
+          <div className="flex gap-3">
+            <PremiumButton className="flex-1 justify-center border-rose-600 bg-rose-600 hover:bg-rose-700" onClick={handleDeleteScanner}>
+              Yes, Delete
+            </PremiumButton>
+            <PremiumButton variant="ghost" className="flex-1 justify-center" onClick={() => setDeleteScannerModalOpen(false)}>
               Cancel
             </PremiumButton>
           </div>

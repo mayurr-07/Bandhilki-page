@@ -3,7 +3,6 @@ import { persist } from "zustand/middleware";
 import { apiFetch, mapApiUser } from "../services/api";
 import { fetchRegistrations } from "../services/neonApi";
 import type {
-  ActivityItem,
   AdminProfile,
   BandhilkiUser,
   BandhilkiSettings,
@@ -227,36 +226,7 @@ const selectionBreakdown: PieSlice[] = [
   { label: "Rejected", value: 0, color: "#374151" },
 ];
 
-const recentActivity: ActivityItem[] = [
-  {
-    id: "act-1",
-    title: "QR codes generated for 300 users",
-    description: "Selection batch Alpha completed successfully.",
-    timestamp: "2 minutes ago",
-    tone: "amber",
-  },
-  {
-    id: "act-2",
-    title: "Emails sent to 300 selected users",
-    description: "Invitation mails dispatched with QR attachments.",
-    timestamp: "5 minutes ago",
-    tone: "red",
-  },
-  {
-    id: "act-3",
-    title: "Google Sheet synced successfully",
-    description: "Form data imported into the dashboard pipeline.",
-    timestamp: "10 minutes ago",
-    tone: "purple",
-  },
-  {
-    id: "act-4",
-    title: "215 users checked-in (present)",
-    description: "Scanner station updated the attendance ledger.",
-    timestamp: "1 hour ago",
-    tone: "green",
-  },
-];
+
 
 
 const admin: AdminProfile = {
@@ -298,10 +268,10 @@ interface BandhilkiState {
   admin: AdminProfile;
   settings: BandhilkiSettings;
   users: BandhilkiUser[];
+  scanners: any[];
   metrics: MetricSummary;
   lineSeries: LinePoint[];
   selectionBreakdown: PieSlice[];
-  recentActivity: ActivityItem[];
   scannerState: ScannerState;
   lastScanned: BandhilkiUser | null;
   selectUser: (id: string) => Promise<void>;
@@ -323,6 +293,11 @@ interface BandhilkiState {
   sendTestEmail: (email: string) => Promise<boolean>;
   setUsers: (users: BandhilkiUser[]) => void;
   fetchUsers: () => Promise<void>;
+  fetchScanners: () => Promise<void>;
+  createScanner: (data: any) => Promise<void>;
+  updateScanner: (id: string, data: any) => Promise<void>;
+  resetScannerPassword: (id: string, password: string) => Promise<void>;
+  deleteScanner: (id: string) => Promise<void>;
   showToast: ((message: string, type?: "success" | "error" | "warning") => void) | null;
 }
 
@@ -332,10 +307,10 @@ export const useBandhilkiStore = create<BandhilkiState>()(
       admin,
       settings: defaultSettings,
       users: IS_DEV ? sampleUsers : [],
+      scanners: [],
       metrics: baseMetrics,
       lineSeries,
       selectionBreakdown,
-      recentActivity,
       scannerState: "ready",
       lastScanned: null,
       // ─── selectUser ───────────────────────────────────────────────────────
@@ -623,6 +598,60 @@ export const useBandhilkiStore = create<BandhilkiState>()(
           }
         } catch (error) {
           console.error("[fetchUsers] Failed:", error);
+        }
+      },
+      fetchScanners: async () => {
+        try {
+          const res = await apiFetch<any[]>("/admin/scanners");
+          if (res.success && res.data) {
+            set({ scanners: res.data });
+          }
+        } catch (error) {
+          console.error("[fetchScanners] Failed:", error);
+        }
+      },
+      createScanner: async (data) => {
+        const res = await apiFetch<any>("/admin/scanners", {
+          method: "POST",
+          body: JSON.stringify(data),
+        });
+        if (res.success) {
+          const { fetchScanners } = _get();
+          await fetchScanners();
+        } else {
+          throw new Error(res.message);
+        }
+      },
+      updateScanner: async (id, data) => {
+        const res = await apiFetch<any>(`/admin/scanners/${id}`, {
+          method: "PATCH",
+          body: JSON.stringify(data),
+        });
+        if (res.success) {
+          const { fetchScanners } = _get();
+          await fetchScanners();
+        } else {
+          throw new Error(res.message);
+        }
+      },
+      resetScannerPassword: async (id, password) => {
+        const res = await apiFetch<any>(`/admin/scanners/${id}/reset-password`, {
+          method: "POST",
+          body: JSON.stringify({ password }),
+        });
+        if (!res.success) {
+          throw new Error(res.message);
+        }
+      },
+      deleteScanner: async (id) => {
+        const res = await apiFetch<any>(`/admin/scanners/${id}`, {
+          method: "DELETE",
+        });
+        if (res.success) {
+          const { fetchScanners } = _get();
+          await fetchScanners();
+        } else {
+          throw new Error(res.message);
         }
       },
       showToast: null, // Will be set by component

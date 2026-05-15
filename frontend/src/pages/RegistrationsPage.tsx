@@ -16,7 +16,6 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActionButton,
-  ActivitySummaryCard,
   AnalyticsCard,
   AvatarCell,
   DataTable,
@@ -24,7 +23,6 @@ import {
   PremiumButton,
   PremiumModal,
   SearchBar,
-  SectionHeading,
   StatusBadge,
   TableToolbar,
   Toast,
@@ -348,71 +346,88 @@ export function RegistrationsPage() {
     <DashboardLayout
       title="Registrations"
       subtitle="Search, filter, and curate the incoming creator community pipeline."
-      rightPanel={
-        <div className="space-y-4">
-          <ActivitySummaryCard icon={<Search    className="h-5 w-5" />} title="Active Filters" value={`${filtered.length}`}        caption={`of ${users.length} total registrations`} />
-          <ActivitySummaryCard icon={<UsersRound className="h-5 w-5" />} title="Eligible Pool"  value={`${eligibleUsers.length}`} caption="Registration + Waiting available" />
-
-          <AnalyticsCard title="Bulk Actions" subtitle="Fast-track selections without leaving the table">
-            <div className="space-y-3">
-              <PremiumButton className="w-full justify-center" onClick={() => openModal("random")}>
-                <QrCode className="h-4 w-4" /> Select Random Users
-              </PremiumButton>
-              <PremiumButton className="w-full justify-center" variant="secondary" onClick={() => openModal("city")}>
-                <UsersRound className="h-4 w-4" /> Select By City
-              </PremiumButton>
-              <PremiumButton className="w-full justify-center" variant="outline" onClick={() => openModal("keyword")}>
-                <Search className="h-4 w-4" /> Select By Keyword
-              </PremiumButton>
-            </div>
-          </AnalyticsCard>
-        </div>
-      }
     >
       <div className="flex flex-col gap-5 sm:gap-6">
         {/* Metric cards */}
-        <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 lg:gap-5">
+        <section className="grid grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-4 lg:gap-6">
           <MetricCard title="Total Registrations" value={String(metrics.total)}        change={`${metrics.registration} pipeline`} icon={<UsersRound   className="h-6 w-6" />} tone="rose"   />
           <MetricCard title="Selected"       value={String(metrics.selected)}     change={`${metrics.selected} approved`}        icon={<CheckCircle2 className="h-6 w-6" />} tone="green"  />
           <MetricCard title="Waiting"        value={String(metrics.waiting)}      change={`${metrics.waiting} queued`}           icon={<AlertTriangle className="h-6 w-6" />} tone="amber" />
           <MetricCard title="Present"        value={String(metrics.present)}      change={`${metrics.present} confirmed`}        icon={<Lock         className="h-6 w-6" />} tone="violet" />
         </section>
 
-        <AnalyticsCard title="Premium Searchable Table" subtitle="Filter by city and status while searching.">
-          <SectionHeading
-            title="All Registrations"
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_280px] 2xl:grid-cols-[minmax(0,1fr)_300px] 2xl:gap-8 items-start">
+          {/* Left: Table Container */}
+          <AnalyticsCard 
+            title="All Registrations" 
             subtitle="Operational view of the attendee pipeline."
             action={<SyncBadge isLoading={isSyncing} error={syncError} />}
-          />
-          <TableToolbar
-            left={
-              <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:gap-4 lg:flex-1">
-                <SearchBar placeholder="Search name, mobile, email..." value={search} onChange={(e) => setSearch(e.target.value)} className="lg:max-w-xs" />
-                <div className="flex gap-3">
-                  <select value={city} onChange={(e) => { setCity(e.target.value); setCityValidationErr(false); }} className="h-11 flex-1 rounded-2xl border border-white/10 bg-white/[0.03] px-3 text-sm text-white outline-none sm:px-4 lg:w-44 lg:flex-none">
-                    <option value="all">All Cities</option>
-                    {cityOptions.map((c) => <option key={c} value={c}>{c}</option>)}
-                  </select>
-                  <select value={status} onChange={(e) => setStatus(e.target.value as "all" | UserStatus)} className="h-11 flex-1 rounded-2xl border border-white/10 bg-white/[0.03] px-3 text-sm text-white outline-none sm:px-4 lg:w-44 lg:flex-none">
-                    <option value="all">All Status</option>
-                    <option value="registration">Registration</option>
-                    <option value="selected">Selected</option>
-                    <option value="waiting">Waiting</option>
-                    <option value="present">Present</option>
-                  </select>
+          >
+            <TableToolbar
+              left={
+                <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:gap-4 lg:flex-1">
+                  <SearchBar placeholder="Search name, mobile, email..." value={search} onChange={(e) => setSearch(e.target.value)} className="w-full lg:max-w-xs" />
+                  <div className="flex items-center gap-3 w-full lg:w-auto">
+                    <select value={city} onChange={(e) => { setCity(e.target.value); setCityValidationErr(false); }} className="h-11 flex-1 rounded-2xl border border-white/10 bg-white/[0.03] px-3 text-sm text-white outline-none sm:px-4 lg:w-44 lg:flex-none">
+                      <option value="all">All Cities</option>
+                      {cityOptions.map((c) => <option key={c} value={c}>{c}</option>)}
+                    </select>
+                    <select value={status} onChange={(e) => setStatus(e.target.value as "all" | UserStatus)} className="h-11 flex-1 rounded-2xl border border-white/10 bg-white/[0.03] px-3 text-sm text-white outline-none sm:px-4 lg:w-44 lg:flex-none">
+                      <option value="all">All Status</option>
+                      <option value="registration">Registration</option>
+                      <option value="selected">Selected</option>
+                      <option value="waiting">Waiting</option>
+                      <option value="present">Present</option>
+                    </select>
+                  </div>
                 </div>
+              }
+              right={
+                <div className="flex flex-wrap gap-2 sm:gap-3">
+                  <PremiumButton variant="primary" size="sm" onClick={() => openModal("random")}>Random</PremiumButton>
+                  <PremiumButton variant="secondary" size="sm" onClick={() => openModal("city")}>By City</PremiumButton>
+                </div>
+              }
+            />
+            <DataTable data={filtered} columns={columns} />
+          </AnalyticsCard>
+
+          {/* Right: Sidebar Rail */}
+          <div className="flex flex-col gap-4">
+            <div className="hidden xl:contents">
+              <div className="sticky top-0 space-y-4">
+                <AnalyticsCard title="Bulk Actions" subtitle="Fast-track selection" compact>
+                  <div className="space-y-3">
+                    <PremiumButton className="w-full justify-center" onClick={() => openModal("random")} size="sm">
+                      <QrCode className="h-3.5 w-3.5" /> Select Random
+                    </PremiumButton>
+                    <PremiumButton className="w-full justify-center" variant="secondary" onClick={() => openModal("city")} size="sm">
+                      <UsersRound className="h-3.5 w-3.5" /> Select By City
+                    </PremiumButton>
+                    <PremiumButton className="w-full justify-center" variant="outline" onClick={() => openModal("keyword")} size="sm">
+                      <Search className="h-3.5 w-3.5" /> By Keyword
+                    </PremiumButton>
+                  </div>
+                </AnalyticsCard>
               </div>
-            }
-            right={
-              <div className="flex flex-wrap gap-2 sm:gap-3">
-                <PremiumButton variant="primary" size="sm" onClick={() => openModal("random")}>Random</PremiumButton>
-                <PremiumButton variant="secondary" size="sm" onClick={() => openModal("city")}>By City</PremiumButton>
-                <PremiumButton variant="outline" size="sm" onClick={() => openModal("keyword")}>Keyword</PremiumButton>
-              </div>
-            }
-          />
-          <DataTable data={filtered} columns={columns} />
-        </AnalyticsCard>
+            </div>
+            {/* Mobile Sidebar */}
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:hidden">
+              <AnalyticsCard title="Bulk Actions" subtitle="Fast-track selection" compact>
+                <div className="grid grid-cols-1 gap-3">
+                  <PremiumButton className="w-full justify-center" onClick={() => openModal("random")} size="sm">
+                    <QrCode className="h-3.5 w-3.5" /> Random
+                  </PremiumButton>
+                  <PremiumButton className="w-full justify-center" variant="secondary" onClick={() => openModal("city")} size="sm">
+                    <UsersRound className="h-3.5 w-3.5" /> City
+                  </PremiumButton>
+                </div>
+              </AnalyticsCard>
+            </div>
+          </div>
+        </div>
+
+
       </div>
 
       {/* ── Detail modal (FIX #2 – derives user live from ID) ────────────── */}
@@ -446,7 +461,9 @@ export function RegistrationsPage() {
               <DetailField label="QR Generated"    value={activeUser.qrGenerated ? "Yes" : "No"} />
               <DetailField label="Email Sent"       value={activeUser.emailSent ? "Yes" : "No"} />
               <DetailField label="Attendance"       value={activeUser.status === "present" ? "Present" : activeUser.status === "selected" ? "Selected" : "Pending"} />
-              <DetailField label="Scan Time"        value={activeUser.scanTime ?? "Not Available"} />
+              <DetailField label="Scan Time"        value={activeUser.scanTime ?? "—"} />
+              <DetailField label="Scanned By"       value={activeUser.scannedByName ?? "—"} />
+              <DetailField label="Scanned At"       value={activeUser.scannedAt ? new Date(activeUser.scannedAt).toLocaleString() : "—"} />
             </div>
             <div className="flex justify-end gap-3 pt-2">
               {(activeUser.status === "registration" || activeUser.status === "waiting") ? (

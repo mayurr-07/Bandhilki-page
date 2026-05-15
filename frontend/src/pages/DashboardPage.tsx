@@ -18,7 +18,6 @@ import { useNavigate } from "react-router-dom";
 import { apiFetch } from "../services/api";
 import {
   ActionButton,
-  ActivityList,
   AnalyticsCard,
   AvatarCell,
   DataTable,
@@ -53,7 +52,7 @@ function DetailField({ label, value }: { label: string; value: string }) {
 }
 
 export function DashboardPage() {
-  const { metrics, lineSeries, selectionBreakdown, recentActivity, recentRegistrations } = useDashboardMetrics();
+  const { metrics, lineSeries, selectionBreakdown, recentRegistrations } = useDashboardMetrics();
   
   // Polling is now global (DashboardLayout → GlobalPoller).
   const users = useBandhilkiStore((state) => state.users);
@@ -288,24 +287,21 @@ export function DashboardPage() {
       subtitle="Welcome back, Admin 👋 Here's what's happening with your event."
     >
       <div className="flex flex-col gap-5 sm:gap-6">
-        <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 lg:gap-5">
+        <section className="grid grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-4 lg:gap-6">
           <MetricCard title="Registrations" value={metrics.totalRegistrations.toLocaleString()} change={`${eligiblePool.length} eligible pool`} icon={<Users className="h-6 w-6" />} tone="rose" />
           <MetricCard title="Selected" value={metrics.selectedUsers.toLocaleString()} change={`${qrEligible.length} pending QR`} icon={<UserCheck className="h-6 w-6" />} tone="violet" />
           <MetricCard title="Waiting" value={metrics.waitingUsers.toLocaleString()} change={`${emailEligible.length} pending email`} icon={<PieChart className="h-6 w-6" />} tone="amber" />
           <MetricCard title="Present" value={metrics.presentUsers.toLocaleString()} change={`${successRate} occupancy`} icon={<ScanLine className="h-6 w-6" />} tone="green" />
         </section>
 
-        <section className="grid grid-cols-1 gap-5 lg:grid-cols-2 xl:grid-cols-2 2xl:grid-cols-4 2xl:gap-6">
+        <section className="grid grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-2 xl:grid-cols-2 2xl:grid-cols-4 2xl:gap-6">
           <AnalyticsCard title="Registrations Overview" subtitle="Activity: Last 7 days" className="min-h-[320px] 2xl:col-span-2">
             <LineChart data={lineSeries} />
           </AnalyticsCard>
           <AnalyticsCard title="Selection Overview" subtitle="Distribution breakdown" className="min-h-[320px] 2xl:col-span-2">
             <DonutChart data={selectionBreakdown} />
           </AnalyticsCard>
-          <AnalyticsCard title="Recent Activity" subtitle="Live operation stream" className="2xl:col-span-2">
-            <ActivityList items={recentActivity} />
-          </AnalyticsCard>
-          <AnalyticsCard title="Quick Actions" subtitle="Event command center" className="2xl:col-span-2">
+          <AnalyticsCard title="Quick Actions" subtitle="Event command center" className="lg:col-span-2 2xl:col-span-4">
             <QuickActionGrid
               actions={[
                 {
@@ -340,7 +336,12 @@ export function DashboardPage() {
           </AnalyticsCard>
         </section>
 
-        <motion.section initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }}>
+        <motion.section 
+          initial={{ opacity: 0, y: 16 }} 
+          animate={{ opacity: 1, y: 0 }} 
+          transition={{ duration: 0.4, delay: 0.1 }}
+          className="mt-2"
+        >
           <AnalyticsCard 
             title="Recent Registrations" 
             subtitle="Latest system entries" 

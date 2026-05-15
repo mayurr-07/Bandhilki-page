@@ -12,6 +12,7 @@ export interface AdminRow {
   email: string;
   password_hash: string;
   role: string;
+  is_active: boolean;
   created_at: string;
 }
 
@@ -20,6 +21,7 @@ export interface AdminPublic {
   name: string;
   email: string;
   role: string;
+  is_active: boolean;
 }
 
 export interface LoginResult {
@@ -30,7 +32,7 @@ export interface LoginResult {
 // ─── Find admin by email ──────────────────────────────────────────────────────
 export async function findAdminByEmail(email: string): Promise<AdminRow | null> {
   const result = await db.query<AdminRow>(
-    `SELECT id, name, email, password_hash, role, created_at
+    `SELECT id, name, email, password_hash, role, is_active, created_at
      FROM admins WHERE email = $1 LIMIT 1`,
     [email.toLowerCase().trim()]
   );
@@ -49,7 +51,7 @@ export async function verifyPassword(
 export function signToken(admin: AdminPublic): string {
   const opts: SignOptions = { expiresIn: JWT_EXPIRES };
   return jwt.sign(
-    { sub: admin.id, email: admin.email, role: admin.role },
+    { sub: admin.id, email: admin.email, role: admin.role, name: admin.name },
     JWT_SECRET,
     opts
   );
@@ -60,6 +62,7 @@ export interface JwtPayload {
   sub: string;
   email: string;
   role: string;
+  name: string;
   iat: number;
   exp: number;
 }
@@ -71,12 +74,12 @@ export function verifyToken(token: string): JwtPayload {
 // ─── Get admin by ID (for /me route) ─────────────────────────────────────────
 export async function findAdminById(id: string): Promise<AdminPublic | null> {
   const result = await db.query<AdminRow>(
-    `SELECT id, name, email, role FROM admins WHERE id = $1 LIMIT 1`,
+    `SELECT id, name, email, role, is_active FROM admins WHERE id = $1 LIMIT 1`,
     [id]
   );
   if (!result.rows[0]) return null;
-  const { id: rid, name, email, role } = result.rows[0];
-  return { id: rid, name, email, role };
+  const { id: rid, name, email, role, is_active } = result.rows[0];
+  return { id: rid, name, email, role, is_active };
 }
 
 // ─── Hash a password (used by seed script) ───────────────────────────────────
@@ -95,11 +98,16 @@ export async function loginAdmin(
   const valid = await verifyPassword(password, admin.password_hash);
   if (!valid) return null;
 
+  if (!admin.is_active) {
+    throw new Error("Account is disabled. Please contact administrator.");
+  }
+
   const pub: AdminPublic = {
     id: admin.id,
     name: admin.name,
     email: admin.email,
     role: admin.role,
+    is_active: admin.is_active,
   };
 
   return { token: signToken(pub), admin: pub };

@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { type ReactNode, useState } from "react";
 import { Sidebar, Topbar } from "../components/BandhilkiUI";
-import { useBandhilkiStore } from "../store/useBandhilkiStore";
+import { useAuthStore } from "../store/useAuthStore";
 import { cn } from "../utils/cn";
 
 export function DashboardLayout({
@@ -15,7 +15,9 @@ export function DashboardLayout({
   children: ReactNode;
   rightPanel?: ReactNode;
 }) {
-  const admin         = useBandhilkiStore((state) => state.admin);
+  const admin = useAuthStore((state) => state.admin);
+  if (!admin) return null;
+
   const [isMobileOpen, setIsMobileOpen] = useState(false);
 
   return (

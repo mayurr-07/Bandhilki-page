@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { syncGoogleSheet } from "../services/googleSheetSync";
+import { autoSyncStatus } from "../services/googleAutoSync";
 
 const router = Router();
 
@@ -28,6 +29,17 @@ router.post("/google", async (_req, res) => {
       }
     });
   }
+});
+
+/**
+ * GET /api/sync/status
+ * Returns the current status of the automatic background sync service.
+ */
+router.get("/status", (_req, res) => {
+  res.json({
+    success: true,
+    data: autoSyncStatus
+  });
 });
 
 export default router;

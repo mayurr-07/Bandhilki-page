@@ -1,7 +1,10 @@
 import { Router } from "express";
-import { verifyQr, verifyByPayload, scannerStats } from "../controllers/scannerController";
+import { verifyQr, verifyByPayload, scannerStats, myScannerStats } from "../controllers/scannerController";
 
 const router = Router();
+
+// GET  /api/scanner/my-stats        — user specific attendance counts
+router.get("/my-stats", myScannerStats);
 
 // POST /api/scanner/verify          — verify by raw qr_token string
 router.post("/verify", verifyQr);

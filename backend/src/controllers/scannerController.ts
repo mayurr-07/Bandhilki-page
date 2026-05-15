@@ -73,10 +73,14 @@ export const verifyQr = async (req: Request, res: Response) => {
     // CASE 1 — Selected → mark present
     const result = await db.query(
       `UPDATE users
-       SET status = 'present', scan_time = NOW()
+       SET status = 'present', 
+           scan_time = NOW(),
+           scanned_by_user_id = $2,
+           scanned_by_name = $3,
+           scanned_at = NOW()
        WHERE id = $1
        RETURNING *`,
-      [user.id as string]
+      [user.id as string, req.admin?.sub, req.admin?.name]
     );
 
     console.log("[SCANNER STATE]", "success");
@@ -143,8 +147,15 @@ export const verifyByPayload = async (req: Request, res: Response) => {
     }
 
     const result = await db.query(
-      `UPDATE users SET status = 'present', scan_time = NOW() WHERE id = $1 RETURNING *`,
-      [user.id as string]
+      `UPDATE users 
+       SET status = 'present', 
+           scan_time = NOW(),
+           scanned_by_user_id = $2,
+           scanned_by_name = $3,
+           scanned_at = NOW() 
+       WHERE id = $1 
+       RETURNING *`,
+      [user.id as string, req.admin?.sub, req.admin?.name]
     );
 
     return res.json({ success: true, scannerState: "success", message: "Attendance verified", user: result.rows[0] });
@@ -168,6 +179,23 @@ export const scannerStats = async (_req: Request, res: Response) => {
     `);
     ok(res, result.rows[0]);
   } catch (error) {
+    fail(res, 500, error instanceof Error ? error.message : "Unknown error");
+  }
+};
+// ─── GET /api/scanner/my-stats ──────────────────────────────────────────────
+export const myScannerStats = async (req: Request, res: Response) => {
+  try {
+    const result = await db.query(
+      `SELECT COUNT(*) as scan_count
+       FROM users
+       WHERE scanned_by_user_id = $1`,
+      [req.admin?.sub]
+    );
+    ok(res, {
+      scanCount: parseInt(result.rows[0].scan_count, 10) || 0
+    });
+  } catch (error) {
+    console.error("[MY_STATS_ERROR]", error);
     fail(res, 500, error instanceof Error ? error.message : "Unknown error");
   }
 };

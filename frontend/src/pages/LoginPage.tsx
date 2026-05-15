@@ -26,7 +26,12 @@ export function LoginPage() {
     try {
       const result = await login(email, password);
       if (result.ok) {
-        navigate(from, { replace: true });
+        const admin = useAuthStore.getState().admin;
+        let target = from;
+        if (admin?.role === "scanner" && (from === "/dashboard" || from === "/")) {
+          target = "/scanner";
+        }
+        navigate(target, { replace: true });
       } else {
         setError(result.message ?? "Invalid email or password");
       }
@@ -52,7 +57,7 @@ export function LoginPage() {
           <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-[24px] border border-rose-500/35 bg-gradient-to-br from-rose-500/20 to-fuchsia-500/10 shadow-[0_0_28px_rgba(239,68,68,0.22)]">
             <Sparkles className="h-7 w-7 text-rose-300" />
           </div>
-          <h1 className="text-3xl font-semibold tracking-tight text-white">Admin Login</h1>
+          <h1 className="text-3xl font-semibold tracking-tight text-white">Hub Login</h1>
           <p className="mt-3 text-sm leading-6 text-zinc-400">
             Enter your credentials to access the BANDHILKI premium dashboard and attendance control center.
           </p>

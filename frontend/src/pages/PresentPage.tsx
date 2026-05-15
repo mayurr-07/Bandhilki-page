@@ -6,7 +6,6 @@ import {
   AnalyticsCard,
   AvatarCell,
   DataTable,
-  SectionHeading,
 } from "../components/BandhilkiUI";
 import { DashboardLayout } from "../layouts/DashboardLayout";
 import { useBandhilkiStore } from "../store/useBandhilkiStore";
@@ -42,7 +41,21 @@ export function PresentPage() {
       { accessorKey: "mobile", header: "Mobile" },
       { accessorKey: "city", header: "City" },
       { accessorKey: "email", header: "Email" },
-      { accessorKey: "scanTime", header: "Scan Time", cell: ({ row }) => <span>{row.original.scanTime ?? "—"}</span> },
+      { accessorKey: "scannedByName", header: "Scanned By", cell: ({ row }) => <span className="font-medium text-white/80">{row.original.scannedByName ?? "—"}</span> },
+      { 
+        accessorKey: "scanTime", 
+        header: "Time", 
+        cell: ({ row }) => (
+          <div className="flex flex-col">
+            <span className="text-white font-medium">{row.original.scanTime ?? "—"}</span>
+            {row.original.scannedAt && (
+              <span className="text-[10px] text-zinc-500 uppercase">
+                {new Date(row.original.scannedAt).toLocaleDateString()}
+              </span>
+            )}
+          </div>
+        ) 
+      },
     ],
     []
   );
@@ -51,27 +64,29 @@ export function PresentPage() {
     <DashboardLayout
       title="Attendance"
       subtitle="Track verified entries and real-time occupancy."
-      rightPanel={
-        <div className="flex flex-col gap-4 sm:grid sm:grid-cols-2 lg:flex lg:flex-col">
-          <ActivitySummaryCard icon={<ShieldCheck className="h-5 w-5" />} title="Present" value={String(presentCount)} caption="Verified entries" />
-          <ActivitySummaryCard icon={<BarChart3 className="h-5 w-5" />} title="Coverage" value={`${attendance}%`} caption="Total progress" />
-        </div>
-      }
     >
-      <AnalyticsCard title="Attendance Analytics" subtitle="Track every successful entry with premium clarity.">
-        <SectionHeading title="Present Attendees" subtitle="Columns include name, mobile, city, email, and scan time." />
-        {users.length > 0 ? (
-          <DataTable data={users} columns={columns} />
-        ) : (
-          <div className="rounded-[28px] border border-white/8 bg-white/[0.03] px-6 py-16 text-center shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
-            <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl border border-white/10 bg-black/20 text-emerald-500 shadow-[0_0_24px_rgba(16,185,129,0.08)]">
-              <ShieldCheck className="h-8 w-8" />
+      <div className="flex flex-col gap-6">
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_280px] 2xl:grid-cols-[minmax(0,1fr)_300px] items-start">
+          {/* Left Content */}
+          <AnalyticsCard title="Attendance Analytics" subtitle="Track every successful entry with premium clarity.">
+            <DataTable data={users} columns={columns} />
+          </AnalyticsCard>
+
+          {/* Right Sidebar */}
+          <div className="flex flex-col gap-4">
+            <div className="hidden xl:contents">
+              <div className="sticky top-0 space-y-4">
+                <ActivitySummaryCard icon={<ShieldCheck className="h-5 w-5" />} title="Present" value={String(presentCount)} caption="Verified entries" />
+                <ActivitySummaryCard icon={<BarChart3 className="h-5 w-5" />} title="Coverage" value={`${attendance}%`} caption="Total progress" />
+              </div>
             </div>
-            <h3 className="text-xl font-semibold text-white">No Present Users</h3>
-            <p className="mt-2 text-sm text-zinc-500">No attendees have been scanned yet.</p>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:hidden">
+              <ActivitySummaryCard icon={<ShieldCheck className="h-5 w-5" />} title="Present" value={String(presentCount)} caption="Verified entries" />
+              <ActivitySummaryCard icon={<BarChart3 className="h-5 w-5" />} title="Coverage" value={`${attendance}%`} caption="Total progress" />
+            </div>
           </div>
-        )}
-      </AnalyticsCard>
+        </div>
+      </div>
     </DashboardLayout>
   );
 }

@@ -3,20 +3,23 @@ import { db } from "../db/index";
 
 export const getRegistrations = async (_req: Request, res: Response) => {
   try {
-    const result = await db.query(`
-      SELECT *
-      FROM users
-      ORDER BY created_at DESC;
-    `);
+    const isAdmin = _req.admin?.role === "admin";
+    const query = isAdmin 
+      ? `SELECT * FROM users ORDER BY created_at DESC`
+      : `SELECT * FROM users WHERE status = 'present' ORDER BY scan_time DESC`;
 
-    console.log(`📦 ${result.rowCount} registrations fetched`);
+    const result = await db.query(query);
 
-    res.json(result.rows);
+    console.log(`[REGISTRATIONS_FETCH] role: ${_req.admin?.role}, status: success, count: ${result.rowCount}`);
+    res.json({
+      success: true,
+      data: result.rows
+    });
   } catch (error) {
-    console.error("Error fetching registrations:", error);
+    console.error("[REGISTRATIONS_FETCH] status: error", error);
     res.status(500).json({
       success: false,
-      error: error instanceof Error ? error.message : "Unknown error",
+      message: error instanceof Error ? error.message : "Unknown error",
     });
   }
 };

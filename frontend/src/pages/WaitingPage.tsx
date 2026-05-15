@@ -8,7 +8,6 @@ import {
   AvatarCell,
   DataTable,
   PremiumButton,
-  SectionHeading,
   StatusBadge,
 } from "../components/BandhilkiUI";
 import { DashboardLayout } from "../layouts/DashboardLayout";
@@ -80,52 +79,44 @@ export function WaitingPage() {
     <DashboardLayout
       title="Waiting List"
       subtitle="Manage and promote entries from the holding queue."
-      rightPanel={
-        <div className="flex flex-col gap-4 sm:grid sm:grid-cols-2 lg:flex lg:flex-col">
-          <ActivitySummaryCard 
-            icon={<UsersRound className="h-5 w-5" />} 
-            title="Queue Depth" 
-            value={String(users.length)} 
-            caption="Users waiting for selection" 
-          />
-          <AnalyticsCard title="Bulk Promotions" subtitle="Fast-track queue processing.">
-            <div className="grid grid-cols-2 gap-3 lg:grid-cols-1">
-              <PremiumButton 
-                size="sm"
-                className="justify-center" 
-                onClick={handleQuickSelect}
-                disabled={users.length === 0}
-              >
-                Top {QUICK_SELECT_COUNT}
-              </PremiumButton>
-              <PremiumButton 
-                size="sm"
-                className="justify-center" 
-                variant="outline" 
-                onClick={handleDeleteLast}
-                disabled={users.length === 0}
-              >
-                Pop Last
-              </PremiumButton>
-            </div>
-          </AnalyticsCard>
-        </div>
-      }
     >
-      <AnalyticsCard title="Waiting List Table" subtitle="Same premium visual system, focused on queue management.">
-        <SectionHeading title="Waiting List" subtitle="Promote or remove entries from the holding stage." />
-        {users.length > 0 ? (
-          <DataTable data={users} columns={columns} />
-        ) : (
-          <div className="rounded-[28px] border border-white/8 bg-white/[0.03] px-6 py-16 text-center shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
-            <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl border border-white/10 bg-black/20 text-zinc-500 shadow-[0_0_24px_rgba(255,255,255,0.02)]">
-              <UsersRound className="h-8 w-8" />
+      <div className="flex flex-col gap-6">
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_280px] 2xl:grid-cols-[minmax(0,1fr)_300px] items-start">
+          {/* Left Content */}
+          <AnalyticsCard title="Waiting List Table" subtitle="Manage and promote entries from the holding queue.">
+            <DataTable data={users} columns={columns} />
+          </AnalyticsCard>
+
+          {/* Right Sidebar */}
+          <div className="flex flex-col gap-4">
+            <div className="hidden xl:contents">
+              <div className="sticky top-0 space-y-4">
+                <ActivitySummaryCard icon={<UsersRound className="h-5 w-5" />} title="Queue Depth" value={String(users.length)} caption="Users waiting" />
+                <AnalyticsCard title="Bulk Actions" subtitle="Fast-track queue" compact>
+                  <div className="grid grid-cols-1 gap-3">
+                    <PremiumButton size="sm" className="justify-center" onClick={handleQuickSelect} disabled={users.length === 0}>
+                      Top {QUICK_SELECT_COUNT}
+                    </PremiumButton>
+                    <PremiumButton size="sm" className="justify-center" variant="outline" onClick={handleDeleteLast} disabled={users.length === 0}>
+                      Pop Last
+                    </PremiumButton>
+                  </div>
+                </AnalyticsCard>
+              </div>
             </div>
-            <h3 className="text-xl font-semibold text-white">No Waiting Users</h3>
-            <p className="mt-2 text-sm text-zinc-500">All attendees are already processed.</p>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:hidden">
+              <ActivitySummaryCard icon={<UsersRound className="h-5 w-5" />} title="Queue Depth" value={String(users.length)} caption="Users waiting" />
+              <AnalyticsCard title="Bulk Actions" subtitle="Queue" compact>
+                <div className="grid grid-cols-1 gap-3">
+                  <PremiumButton size="sm" className="justify-center" onClick={handleQuickSelect}>
+                    Top {QUICK_SELECT_COUNT}
+                  </PremiumButton>
+                </div>
+              </AnalyticsCard>
+            </div>
           </div>
-        )}
-      </AnalyticsCard>
+        </div>
+      </div>
     </DashboardLayout>
   );
 }

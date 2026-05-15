@@ -58,10 +58,14 @@ export const presentUser = async (req: Request, res: Response) => {
   try {
     const result = await db.query(
       `UPDATE users
-       SET status = 'present', scan_time = NOW()
+       SET status = 'present', 
+           scan_time = NOW(),
+           scanned_by_user_id = $2,
+           scanned_by_name = $3,
+           scanned_at = NOW()
        WHERE id = $1
        RETURNING *`,
-      [id]
+      [id, req.admin?.sub, req.admin?.name]
     );
     if (result.rowCount === 0) return fail(res, 404, "User not found");
     ok(res, result.rows[0], "User marked as present");

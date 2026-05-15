@@ -7,7 +7,6 @@ import { useBandhilkiStore } from "../store/useBandhilkiStore";
  */
 export function useDashboardMetrics() {
   const lineSeries = useBandhilkiStore((state) => state.lineSeries);
-  const recentActivity = useBandhilkiStore((state) => state.recentActivity);
   const users = useBandhilkiStore((state) => state.users);
   const lastScanned = useBandhilkiStore((state) => state.lastScanned);
 
@@ -38,11 +37,10 @@ export function useDashboardMetrics() {
       },
       lineSeries,
       selectionBreakdown: dynamicSelectionBreakdown,
-      recentActivity,
       recentRegistrations: users.slice(0, 5),
       lastScanned,
       cityOptions: Array.from(new Set(users.map((user) => user.city))),
       attendanceRate,
     };
-  }, [lastScanned, lineSeries, recentActivity, users]);
+  }, [lastScanned, lineSeries, users]);
 }

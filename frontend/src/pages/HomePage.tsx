@@ -507,15 +507,15 @@ export function HomePage() {
         {/* REFINED SOCIAL PROOF */}
         <section className="px-4 py-20 sm:px-6 lg:px-8">
           <div className="mx-auto max-w-7xl">
-            <div className="rounded-[50px] border border-white/[0.08] bg-white/[0.02] p-10 sm:p-20 text-center relative overflow-hidden">
+            <div className="rounded-[50px] border border-white/[0.08] bg-white/[0.02] p-8 sm:p-16 text-center relative overflow-hidden">
               <div className="absolute top-0 left-1/2 -translate-x-1/2 h-px w-2/3 bg-gradient-to-r from-transparent via-rose-500/50 to-transparent" />
-              <p className="text-[11px] font-black uppercase tracking-[0.4em] text-rose-500">Live Statistics</p>
-              <h2 className="mt-6 text-5xl font-black tracking-tight text-white sm:text-7xl">The Scale of Legend.</h2>
+              <p className="text-[10px] font-black uppercase tracking-[0.4em] text-rose-500">Live Statistics</p>
+              <h2 className="mt-6 text-4xl font-black tracking-tight text-white sm:text-6xl">The Scale of Legend.</h2>
               
               <div className="mt-20 grid gap-8 md:grid-cols-2 xl:grid-cols-4">
                 {SOCIAL_PROOF.map((s) => (
                   <div key={s.label} className="relative group">
-                    <p className="text-5xl font-black tracking-tighter text-white sm:text-7xl lg:text-8xl">
+                    <p className="text-4xl font-black tracking-tighter text-white sm:text-6xl lg:text-7xl">
                       <AnimatedCounter value={s.value} suffix={s.suffix} />
                     </p>
                     <p className="mt-6 text-xs font-black uppercase tracking-[0.3em] text-zinc-500 group-hover:text-zinc-300 transition-colors">{s.label}</p>

@@ -360,7 +360,7 @@ export function HomePage() {
               transition={{ duration: 1, ease: [0.16, 1, 0.3, 1] }}
               className="gsap-hero mb-8 inline-flex items-center gap-2.5 rounded-full border border-amber-500/30 bg-amber-500/[0.07] px-6 py-2.5 text-[10px] font-black uppercase tracking-[0.3em] text-amber-200 shadow-[0_0_30px_rgba(245,158,11,0.1)]"
             >
-              <Award className="h-4 w-4" /> Limited Edition Launch
+              <Award className="h-4 w-4" /> THE LEGEND LAUNCHES SOMETHING BIG
             </motion.div>
 
             <h1 className="gsap-hero max-w-5xl text-[clamp(4.2rem,16vw,14rem)] font-black uppercase leading-[0.8] tracking-[-0.08em] filter drop-shadow-[0_20px_30px_rgba(0,0,0,0.6)]">

@@ -17,8 +17,8 @@ export function useDashboardMetrics() {
     const waitingUsers = users.filter((u) => u.status === "waiting").length;
     const presentUsers = users.filter((u) => u.status === "present").length;
     
-    const attendanceRate = selectedUsers > 0 
-      ? ((presentUsers / selectedUsers) * 100).toFixed(1) 
+    const attendanceRate = (presentUsers + selectedUsers) > 0 
+      ? ((presentUsers / (presentUsers + selectedUsers)) * 100).toFixed(1) 
       : "0.0";
 
     // Dynamic selection breakdown based on real data

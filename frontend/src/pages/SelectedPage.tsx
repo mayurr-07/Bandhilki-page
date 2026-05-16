@@ -344,7 +344,7 @@ export function SelectedPage() {
       subtitle="Manage confirmed cohort, QR generation, and email dispatch."
     >
       <div className="flex flex-col gap-6">
-        <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_280px] 2xl:grid-cols-[minmax(0,1fr)_300px] items-start">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_280px] 2xl:grid-cols-[minmax(0,1fr)_300px] items-start">
           {/* Left Content */}
           <AnalyticsCard title="Campaign Control Hub" subtitle="Manage QR and email workflows for selected attendees.">
             <div className="mb-6 flex flex-col gap-4 border-b border-white/5 pb-6 sm:flex-row sm:items-center sm:justify-between">
@@ -389,7 +389,7 @@ export function SelectedPage() {
 
           {/* Right Sidebar */}
           <div className="flex flex-col gap-4">
-            <div className="hidden xl:contents">
+            <div className="hidden lg:contents">
               <div className="sticky top-0 space-y-4">
                 <ActivitySummaryCard icon={<ShieldCheck className="h-5 w-5" />} title="Selected" value={String(metrics.total)} caption="Total Invitees" />
                 <ActivitySummaryCard icon={<QrCode className="h-5 w-5" />} title="QR Coverage" value={`${metrics.qrGeneratedCount}/${metrics.total || 0}`} caption={`${metrics.pendingQrCount} pending`} />
@@ -397,7 +397,7 @@ export function SelectedPage() {
                 <ActivitySummaryCard icon={<AlertTriangle className="h-5 w-5" />} title="Actions" value={String(metrics.pendingActions)} caption="Total Ops Pending" />
               </div>
             </div>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:hidden">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:hidden">
               <ActivitySummaryCard icon={<ShieldCheck className="h-5 w-5" />} title="Selected" value={String(metrics.total)} caption="Total Invitees" />
               <ActivitySummaryCard icon={<QrCode className="h-5 w-5" />} title="QR Coverage" value={`${metrics.qrGeneratedCount}/${metrics.total || 0}`} caption={`${metrics.pendingQrCount} pending`} />
             </div>

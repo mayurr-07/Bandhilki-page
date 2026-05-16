@@ -100,6 +100,8 @@ export function mapApiUser(row: Record<string, unknown>): BandhilkiUser {
       (row.scan_time ?? row.scanTime)
         ? String(row.scan_time ?? row.scanTime)
         : undefined,
+    scannedByName: row.scanned_by_name ? String(row.scanned_by_name) : undefined,
+    scannedAt: row.scanned_at ? String(row.scanned_at) : undefined,
   };
 }
 

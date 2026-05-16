@@ -66,7 +66,7 @@ export function PresentPage() {
       subtitle="Track verified entries and real-time occupancy."
     >
       <div className="flex flex-col gap-6">
-        <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_280px] 2xl:grid-cols-[minmax(0,1fr)_300px] items-start">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_280px] 2xl:grid-cols-[minmax(0,1fr)_300px] items-start">
           {/* Left Content */}
           <AnalyticsCard title="Attendance Analytics" subtitle="Track every successful entry with premium clarity.">
             <DataTable data={users} columns={columns} />
@@ -74,13 +74,13 @@ export function PresentPage() {
 
           {/* Right Sidebar */}
           <div className="flex flex-col gap-4">
-            <div className="hidden xl:contents">
+            <div className="hidden lg:contents">
               <div className="sticky top-0 space-y-4">
                 <ActivitySummaryCard icon={<ShieldCheck className="h-5 w-5" />} title="Present" value={String(presentCount)} caption="Verified entries" />
                 <ActivitySummaryCard icon={<BarChart3 className="h-5 w-5" />} title="Coverage" value={`${attendance}%`} caption="Total progress" />
               </div>
             </div>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:hidden">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:hidden">
               <ActivitySummaryCard icon={<ShieldCheck className="h-5 w-5" />} title="Present" value={String(presentCount)} caption="Verified entries" />
               <ActivitySummaryCard icon={<BarChart3 className="h-5 w-5" />} title="Coverage" value={`${attendance}%`} caption="Total progress" />
             </div>

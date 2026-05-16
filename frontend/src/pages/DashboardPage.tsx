@@ -111,7 +111,7 @@ export function DashboardPage() {
   );
   const presentCount = useMemo(() => users.filter((u) => u.status === "present").length, [users]);
   const selectedTotal = useMemo(() => users.filter((u) => u.status === "selected").length, [users]);
-  const successRate = selectedTotal > 0 ? `${((presentCount / selectedTotal) * 100).toFixed(1)}%` : "0%";
+  const successRate = (presentCount + selectedTotal) > 0 ? `${((presentCount / (presentCount + selectedTotal)) * 100).toFixed(1)}%` : "0%";
 
   // ─── Status-based table actions ───────────────────────────────────────
   const getRowActions = useCallback(

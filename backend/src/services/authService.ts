@@ -29,6 +29,10 @@ export interface LoginResult {
   admin: AdminPublic;
 }
 
+export type LoginResponse = 
+  | { success: true; data: LoginResult }
+  | { success: false; reason: "invalid" | "disabled" };
+
 // ─── Find admin by email ──────────────────────────────────────────────────────
 export async function findAdminByEmail(email: string): Promise<AdminRow | null> {
   const result = await db.query<AdminRow>(
@@ -91,15 +95,15 @@ export async function hashPassword(plaintext: string): Promise<string> {
 export async function loginAdmin(
   email: string,
   password: string
-): Promise<LoginResult | null> {
+): Promise<LoginResponse> {
   const admin = await findAdminByEmail(email);
-  if (!admin) return null;
+  if (!admin) return { success: false, reason: "invalid" };
 
   const valid = await verifyPassword(password, admin.password_hash);
-  if (!valid) return null;
+  if (!valid) return { success: false, reason: "invalid" };
 
   if (!admin.is_active) {
-    throw new Error("Account is disabled. Please contact administrator.");
+    return { success: false, reason: "disabled" };
   }
 
   const pub: AdminPublic = {
@@ -110,5 +114,5 @@ export async function loginAdmin(
     is_active: admin.is_active,
   };
 
-  return { token: signToken(pub), admin: pub };
+  return { success: true, data: { token: signToken(pub), admin: pub } };
 }

@@ -252,11 +252,20 @@ export function ScannerPage() {
           if (result) {
             onScanSuccessRef.current(result.getText());
           }
-          if (error && !(error.name === "NotFoundException")) {
-            if (Math.random() < 0.01) console.log("[SCAN ERROR]", error);
+          // SUPPRESSED: NotFoundException is normal and fires every frame
+          // We only log critical hardware/permission errors now.
+          if (error && !(error.name === "NotFoundException" || error.name === "NotFoundException2")) {
+            // Only log 0.1% of actual errors to keep console clean in production
+            if (Math.random() < 0.001) console.warn("[SCANNER ERROR]", error.message);
           }
         }
       );
+
+      if (!isMountedRef.current) {
+        console.log("[SCANNER] startScanner cleanup — aborting before decode loop");
+        controls.stop();
+        return;
+      }
 
       controlsRef.current = controls;
       console.log("[SCANNER] Camera started successfully");

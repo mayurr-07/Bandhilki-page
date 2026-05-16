@@ -81,7 +81,7 @@ export function WaitingPage() {
       subtitle="Manage and promote entries from the holding queue."
     >
       <div className="flex flex-col gap-6">
-        <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_280px] 2xl:grid-cols-[minmax(0,1fr)_300px] items-start">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_280px] 2xl:grid-cols-[minmax(0,1fr)_300px] items-start">
           {/* Left Content */}
           <AnalyticsCard title="Waiting List Table" subtitle="Manage and promote entries from the holding queue.">
             <DataTable data={users} columns={columns} />
@@ -89,7 +89,7 @@ export function WaitingPage() {
 
           {/* Right Sidebar */}
           <div className="flex flex-col gap-4">
-            <div className="hidden xl:contents">
+            <div className="hidden lg:contents">
               <div className="sticky top-0 space-y-4">
                 <ActivitySummaryCard icon={<UsersRound className="h-5 w-5" />} title="Queue Depth" value={String(users.length)} caption="Users waiting" />
                 <AnalyticsCard title="Bulk Actions" subtitle="Fast-track queue" compact>
@@ -104,7 +104,7 @@ export function WaitingPage() {
                 </AnalyticsCard>
               </div>
             </div>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:hidden">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:hidden">
               <ActivitySummaryCard icon={<UsersRound className="h-5 w-5" />} title="Queue Depth" value={String(users.length)} caption="Users waiting" />
               <AnalyticsCard title="Bulk Actions" subtitle="Queue" compact>
                 <div className="grid grid-cols-1 gap-3">

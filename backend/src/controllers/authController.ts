@@ -20,9 +20,13 @@ export const login = async (req: Request, res: Response): Promise<void> => {
   try {
     const result = await loginAdmin(email, password);
 
-    if (!result) {
-      // Use 401 rather than 404 — never reveal whether email exists
-      res.status(401).json({ success: false, message: "Invalid email or password" });
+    if (!result.success) {
+      if (result.reason === "disabled") {
+        res.status(403).json({ success: false, message: "Account is disabled. Please contact administrator." });
+      } else {
+        // Use 401 rather than 404 — never reveal whether email exists
+        res.status(401).json({ success: false, message: "Invalid email or password" });
+      }
       return;
     }
 
@@ -30,8 +34,8 @@ export const login = async (req: Request, res: Response): Promise<void> => {
       success: true,
       message: "Login successful",
       data: {
-        token: result.token,
-        admin: result.admin,
+        token: result.data.token,
+        admin: result.data.admin,
       },
     });
   } catch (error) {

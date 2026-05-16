@@ -356,7 +356,7 @@ export function RegistrationsPage() {
           <MetricCard title="Present"        value={String(metrics.present)}      change={`${metrics.present} confirmed`}        icon={<Lock         className="h-6 w-6" />} tone="violet" />
         </section>
 
-        <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_280px] 2xl:grid-cols-[minmax(0,1fr)_300px] 2xl:gap-8 items-start">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_280px] 2xl:grid-cols-[minmax(0,1fr)_300px] 2xl:gap-8 items-start">
           {/* Left: Table Container */}
           <AnalyticsCard 
             title="All Registrations" 
@@ -394,7 +394,7 @@ export function RegistrationsPage() {
 
           {/* Right: Sidebar Rail */}
           <div className="flex flex-col gap-4">
-            <div className="hidden xl:contents">
+            <div className="hidden lg:contents">
               <div className="sticky top-0 space-y-4">
                 <AnalyticsCard title="Bulk Actions" subtitle="Fast-track selection" compact>
                   <div className="space-y-3">
@@ -412,7 +412,7 @@ export function RegistrationsPage() {
               </div>
             </div>
             {/* Mobile Sidebar */}
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:hidden">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:hidden">
               <AnalyticsCard title="Bulk Actions" subtitle="Fast-track selection" compact>
                 <div className="grid grid-cols-1 gap-3">
                   <PremiumButton className="w-full justify-center" onClick={() => openModal("random")} size="sm">

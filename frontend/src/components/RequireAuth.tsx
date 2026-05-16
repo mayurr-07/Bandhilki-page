@@ -15,8 +15,13 @@ export function RequireAuth({
   allowedRoles?: string[];
 }) {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const isHydrated = useAuthStore((s) => s.isHydrated);
   const admin = useAuthStore((s) => s.admin);
   const location = useLocation();
+
+  if (!isHydrated) {
+    return null; // or a loading spinner
+  }
 
   if (!isAuthenticated) {
     return <Navigate to="/login" state={{ from: location }} replace />;

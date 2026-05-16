@@ -14,6 +14,7 @@ export interface AuthState {
   token: string | null;
   admin: AuthAdmin | null;
   isAuthenticated: boolean;
+  isHydrated: boolean;
 
   // Actions
   login: (email: string, password: string) => Promise<{ ok: boolean; message?: string }>;
@@ -32,6 +33,7 @@ export const useAuthStore = create<AuthState>()(
       token: null,
       admin: null,
       isAuthenticated: false,
+      isHydrated: false,
 
       // ── login ─────────────────────────────────────────────────────────────
       login: async (email, password) => {
@@ -118,12 +120,18 @@ export const useAuthStore = create<AuthState>()(
     }),
     {
       name: "bandhilki-auth",
-      // Only persist token + admin — isAuthenticated is derived on load
+      // Only persist token + admin
       partialize: (state) => ({
         token: state.token,
         admin: state.admin,
-        isAuthenticated: state.isAuthenticated,
       }),
+      onRehydrateStorage: () => (state) => {
+        if (state) {
+          // Sync isAuthenticated with token presence on hydration
+          state.isAuthenticated = !!state.token;
+          state.isHydrated = true;
+        }
+      },
     }
   )
 );

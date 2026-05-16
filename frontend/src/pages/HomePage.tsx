@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { Link } from "react-router-dom";
+import { useAuthStore } from "../store/useAuthStore";
 // No imports from BandhilkiUI used in this premium variant.
 
 const NAV_ITEMS = ["Experience", "Journey", "Community", "Access"];
@@ -244,6 +245,7 @@ function MobileNav({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }
 }
 
 export function HomePage() {
+  const { isAuthenticated, admin } = useAuthStore();
   const [mobileOpen, setMobileOpen] = useState(false);
   const journeyRef = useRef<HTMLDivElement | null>(null);
   const ctaRef = useRef<HTMLDivElement | null>(null);
@@ -340,8 +342,24 @@ export function HomePage() {
           </nav>
 
           <div className="hidden items-center gap-4 lg:flex">
-            <Link to="/dashboard" className="rounded-2xl border border-white/10 bg-white/[0.04] px-5 py-2.5 text-xs font-bold uppercase tracking-widest text-zinc-300 transition hover:bg-white/[0.09] hover:text-white">Admin Hub</Link>
-            <Link to="/login" className="rounded-2xl bg-gradient-to-r from-rose-600 via-red-500 to-fuchsia-600 px-6 py-2.5 text-xs font-bold uppercase tracking-widest text-white shadow-[0_0_25px_rgba(244,63,94,0.3)] transition hover:shadow-[0_0_45px_rgba(244,63,94,0.45)] hover:-translate-y-0.5">Enter Now</Link>
+            {isAuthenticated ? (
+              <Link 
+                to={admin?.role === "scanner" ? "/scanner" : "/dashboard"} 
+                className="rounded-2xl border border-white/10 bg-white/[0.04] px-5 py-2.5 text-xs font-bold uppercase tracking-widest text-zinc-300 transition hover:bg-white/[0.09] hover:text-white"
+              >
+                Admin Hub
+              </Link>
+            ) : (
+              <Link 
+                to="/login" 
+                className="rounded-2xl border border-white/10 bg-white/[0.04] px-5 py-2.5 text-xs font-bold uppercase tracking-widest text-zinc-300 transition hover:bg-white/[0.09] hover:text-white"
+              >
+                Admin Hub
+              </Link>
+            )}
+            <Link to="/login" className="rounded-2xl bg-gradient-to-r from-rose-600 via-red-500 to-fuchsia-600 px-6 py-2.5 text-xs font-bold uppercase tracking-widest text-white shadow-[0_0_25px_rgba(244,63,94,0.3)] transition hover:shadow-[0_0_45px_rgba(244,63,94,0.45)] hover:-translate-y-0.5">
+              {isAuthenticated ? "Enter Hub" : "Enter Now"}
+            </Link>
           </div>
 
           <button className="flex h-11 w-11 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.04] text-zinc-200 transition active:scale-90 lg:hidden" onClick={handleMenuToggle}>
@@ -540,10 +558,17 @@ export function HomePage() {
             <p className="mx-auto mt-10 max-w-2xl text-xl font-medium leading-relaxed text-zinc-400">Unlock exclusive entry. Mark your attendance. Experience the movement live with Shreeman Legend. This is the next level.</p>
             
             <div className="mt-16 flex flex-col items-center gap-5 sm:flex-row sm:justify-center">
-              <Link to="/login" className="group relative inline-flex h-18 items-center justify-center gap-4 rounded-[30px] bg-gradient-to-r from-rose-600 via-red-500 to-fuchsia-600 px-12 font-black uppercase tracking-widest text-white shadow-[0_0_60px_rgba(244,63,94,0.4)] transition-all duration-500 hover:-translate-y-1.5 hover:shadow-[0_0_90px_rgba(244,63,94,0.6)]">
-                Secure Your Spot <ArrowRight className="h-6 w-6 transition-transform group-hover:translate-x-2" />
+              <Link 
+                to={isAuthenticated ? (admin?.role === "scanner" ? "/scanner" : "/dashboard") : "/login"} 
+                className="group relative inline-flex h-18 items-center justify-center gap-4 rounded-[30px] bg-gradient-to-r from-rose-600 via-red-500 to-fuchsia-600 px-12 font-black uppercase tracking-widest text-white shadow-[0_0_60px_rgba(244,63,94,0.4)] transition-all duration-500 hover:-translate-y-1.5 hover:shadow-[0_0_90px_rgba(244,63,94,0.6)]"
+              >
+                {isAuthenticated ? "Enter the Hub" : "Secure Your Spot"} 
+                <ArrowRight className="h-6 w-6 transition-transform group-hover:translate-x-2" />
               </Link>
-              <Link to="/dashboard" className="inline-flex h-18 items-center justify-center rounded-[30px] border border-white/10 bg-white/[0.06] px-12 font-bold uppercase tracking-widest text-white backdrop-blur-xl transition-all duration-500 hover:-translate-y-1.5 hover:border-white/20 hover:bg-white/[0.12]">
+              <Link 
+                to={isAuthenticated ? (admin?.role === "scanner" ? "/scanner" : "/dashboard") : "/login"} 
+                className="inline-flex h-18 items-center justify-center rounded-[30px] border border-white/10 bg-white/[0.06] px-12 font-bold uppercase tracking-widest text-white backdrop-blur-xl transition-all duration-500 hover:-translate-y-1.5 hover:border-white/20 hover:bg-white/[0.12]"
+              >
                 Creator Hub
               </Link>
             </div>

@@ -63,6 +63,7 @@ export const useAuthStore = create<AuthState>()(
             token: json.data.token,
             admin,
             isAuthenticated: true,
+            isHydrated: true,
           });
 
           return { ok: true };
@@ -87,7 +88,10 @@ export const useAuthStore = create<AuthState>()(
       // ── refreshMe — validates persisted token on app load ─────────────────
       refreshMe: async () => {
         const { token } = get();
-        if (!token) return;
+        if (!token) {
+          set({ isHydrated: true });
+          return;
+        }
 
         try {
           const res = await fetch(`${API_BASE}/auth/me`, {
@@ -95,7 +99,7 @@ export const useAuthStore = create<AuthState>()(
           });
 
           if (!res.ok) {
-            set({ token: null, admin: null, isAuthenticated: false });
+            set({ token: null, admin: null, isAuthenticated: false, isHydrated: true });
             return;
           }
 
@@ -109,12 +113,13 @@ export const useAuthStore = create<AuthState>()(
               ...json.data.admin,
               avatar: json.data.admin.avatar || json.data.admin.name.charAt(0).toUpperCase()
             };
-            set({ admin, isAuthenticated: true });
+            set({ admin, isAuthenticated: true, isHydrated: true });
           } else {
-            set({ token: null, admin: null, isAuthenticated: false });
+            set({ token: null, admin: null, isAuthenticated: false, isHydrated: true });
           }
         } catch {
           // Network down — keep optimistic state (token still valid locally)
+          set({ isHydrated: true });
         }
       },
     }),
@@ -126,10 +131,14 @@ export const useAuthStore = create<AuthState>()(
         admin: state.admin,
       }),
       onRehydrateStorage: () => (state) => {
+        // This is called after hydration
         if (state) {
           // Sync isAuthenticated with token presence on hydration
           state.isAuthenticated = !!state.token;
           state.isHydrated = true;
+        } else {
+          // If no state found (first run), still mark as hydrated
+          useAuthStore.setState({ isHydrated: true });
         }
       },
     }

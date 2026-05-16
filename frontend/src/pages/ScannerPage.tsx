@@ -21,6 +21,7 @@ import { useBandhilkiStore } from "../store/useBandhilkiStore";
 import { apiFetch } from "../services/api";
 import type { ScannerState } from "../types";
 import { cn } from "../utils/cn";
+import { useAuthStore } from "../store/useAuthStore";
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 const SCANNER_ELEMENT_ID = "bandhilki-live-qr-reader";
@@ -90,7 +91,8 @@ export function ScannerPage() {
   const scannerState = useBandhilkiStore((s) => s.scannerState);
   const setScannerState = useBandhilkiStore((s) => s.setScannerState);
   const duplicateScanCooldown = useBandhilkiStore((s) => s.settings.scanner.duplicateScanCooldown);
-  const admin = useBandhilkiStore((s) => s.admin);
+  const { admin } = useAuthStore();
+  if (!admin) return null; // Guard for safety, though RequireAuth should handle this
 
   const cooldownRef = useRef(duplicateScanCooldown);
   cooldownRef.current = duplicateScanCooldown;

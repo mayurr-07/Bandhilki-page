@@ -23,11 +23,11 @@ export function RequireAuth({
     return null; // or a loading spinner
   }
 
-  if (!isAuthenticated) {
+  if (!isAuthenticated || !admin) {
     return <Navigate to="/login" state={{ from: location }} replace />;
   }
 
-  if (allowedRoles && admin && !allowedRoles.includes(admin.role)) {
+  if (allowedRoles && !allowedRoles.includes(admin.role)) {
     // If scanner tries to access restricted route, send to /scanner
     if (admin.role === "scanner") {
       return <Navigate to="/scanner" replace />;

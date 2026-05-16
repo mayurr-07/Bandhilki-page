@@ -3,7 +3,6 @@ import { persist } from "zustand/middleware";
 import { apiFetch, mapApiUser } from "../services/api";
 import { fetchRegistrations } from "../services/neonApi";
 import type {
-  AdminProfile,
   BandhilkiUser,
   BandhilkiSettings,
   LinePoint,
@@ -229,12 +228,6 @@ const selectionBreakdown: PieSlice[] = [
 
 
 
-const admin: AdminProfile = {
-  name: "Admin",
-  role: "Super Admin",
-  email: "admin@bandhilki.com",
-  avatar: "A",
-};
 
 const defaultSettings: BandhilkiSettings = {
   email: {
@@ -265,7 +258,6 @@ const getTimestamp = () =>
   });
 
 interface BandhilkiState {
-  admin: AdminProfile;
   settings: BandhilkiSettings;
   users: BandhilkiUser[];
   scanners: any[];
@@ -285,7 +277,6 @@ interface BandhilkiState {
   selectRandomUsersFromPool: (eligibleUserIds: string[], count: number) => number;
   selectByCity: (city: string) => void;
   selectByKeyword: (keyword: string) => void;
-  updateAdmin: (admin: Partial<AdminProfile>) => void;
   updateEmailSettings: (email: Partial<EmailSettings>) => void;
   updateScannerSettings: (scanner: Partial<ScannerSettings>) => void;
   updateRegistrationSettings: (registration: Partial<RegistrationSettings>) => void;
@@ -304,7 +295,6 @@ interface BandhilkiState {
 export const useBandhilkiStore = create<BandhilkiState>()(
   persist(
     (set, _get) => ({
-      admin,
       settings: defaultSettings,
       users: IS_DEV ? sampleUsers : [],
       scanners: [],
@@ -546,10 +536,6 @@ export const useBandhilkiStore = create<BandhilkiState>()(
             }),
           };
         }),
-      updateAdmin: (newAdmin) =>
-        set((state) => ({
-          admin: { ...state.admin, ...newAdmin },
-        })),
       updateEmailSettings: (email) =>
         set((state) => ({
           settings: {
@@ -659,7 +645,6 @@ export const useBandhilkiStore = create<BandhilkiState>()(
     {
       name: "bandhilki-settings",
       partialize: (state) => ({
-        admin: state.admin,
         settings: state.settings,
       }),
     }

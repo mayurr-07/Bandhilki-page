@@ -2,6 +2,7 @@ import { AnimatePresence } from "framer-motion";
 import { CheckCircle2, Mail, Shield, UserPlus, Edit, Trash2, Key, Power, PowerOff, AlertTriangle } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { cn } from "../utils/cn";
+import { useAuthStore } from "../store/useAuthStore";
 import {
   AnalyticsCard,
   PremiumButton,
@@ -11,6 +12,7 @@ import {
 import { DashboardLayout } from "../layouts/DashboardLayout";
 import { useBandhilkiStore } from "../store/useBandhilkiStore";
 import { apiFetch } from "../services/api";
+
 
 function Toggle({
   checked,
@@ -46,9 +48,8 @@ function Toggle({
 }
 
 export function SettingsPage() {
-  const admin = useBandhilkiStore((state) => state.admin);
+  const { admin } = useAuthStore();
   const settings = useBandhilkiStore((state) => state.settings);
-  const updateAdmin = useBandhilkiStore((state) => state.updateAdmin);
   const updateEmailSettings = useBandhilkiStore((state) => state.updateEmailSettings);
   const updateScannerSettings = useBandhilkiStore((state) => state.updateScannerSettings);
   const updateRegistrationSettings = useBandhilkiStore((state) => state.updateRegistrationSettings);
@@ -61,14 +62,15 @@ export function SettingsPage() {
   const deleteScanner = useBandhilkiStore((state) => state.deleteScanner);
 
   useEffect(() => {
-    if (admin.role === "admin") {
+    if (admin?.role === "admin") {
       void fetchScanners();
     }
-  }, [admin.role, fetchScanners]);
+  }, [admin?.role, fetchScanners]);
 
   // FIX #1: Controlled state instead of defaultValue
-  const [name, setName] = useState(admin.name);
-  const [email, setEmail] = useState(admin.email);
+  // FIX #1: Controlled state from Auth Store
+  const [name, setName] = useState(admin?.name || "");
+  const [email, setEmail] = useState(admin?.email || "");
   const [senderName, setSenderName] = useState(settings.email.senderName);
   const [replyToEmail, setReplyToEmail] = useState(settings.email.replyToEmail);
 
@@ -162,9 +164,6 @@ export function SettingsPage() {
 
     setIsSaving(true);
     try {
-      // Update admin profile
-      updateAdmin({ name: name.trim(), email: email.trim() });
-
       // Update email settings
       updateEmailSettings({
         senderName: senderName.trim(),
@@ -180,7 +179,7 @@ export function SettingsPage() {
     } finally {
       setIsSaving(false);
     }
-  }, [email, isSaving, name, replyToEmail, senderName, updateAdmin, updateEmailSettings, showToast]);
+  }, [isSaving, replyToEmail, senderName, updateEmailSettings, showToast]);
 
   // FIX #7: Test email functionality
   const handleSendTestEmail = useCallback(async () => {
@@ -297,8 +296,9 @@ export function SettingsPage() {
               <input
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                className="h-12 w-full rounded-2xl border border-white/10 bg-white/[0.03] px-4 text-white outline-none focus:border-fuchsia-500/40"
+                className="h-12 w-full rounded-2xl border border-white/10 bg-white/[0.01] px-4 text-zinc-400 outline-none cursor-not-allowed"
                 placeholder="Admin Name"
+                disabled
               />
             </label>
             <label className="block sm:col-span-2">
@@ -307,8 +307,9 @@ export function SettingsPage() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 type="email"
-                className="h-12 w-full rounded-2xl border border-white/10 bg-white/[0.03] px-4 text-white outline-none focus:border-fuchsia-500/40"
+                className="h-12 w-full rounded-2xl border border-white/10 bg-white/[0.01] px-4 text-zinc-400 outline-none cursor-not-allowed"
                 placeholder="admin@bandhilki.com"
+                disabled
               />
             </label>
           </div>

@@ -1,14 +1,14 @@
 import { motion } from "framer-motion";
 import { ArrowRight, AlertCircle, LockKeyhole, Mail } from "lucide-react";
-import { FormEvent, useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
+import { useEffect, FormEvent, useState } from "react";
 import { Loader, PremiumButton } from "../components/BandhilkiUI";
 import { useAuthStore } from "../store/useAuthStore";
 
 export function LoginPage() {
   const navigate  = useNavigate();
   const location  = useLocation();
-  const login     = useAuthStore((s) => s.login);
+  const { login, isAuthenticated, isHydrated, admin } = useAuthStore();
 
   // After login, go back to where the user came from (or dashboard)
   const from = (location.state as { from?: { pathname: string } } | null)?.from?.pathname ?? "/dashboard";
@@ -17,6 +17,17 @@ export function LoginPage() {
   const [password, setPassword] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError]         = useState<string | null>(null);
+
+  // ── Auto-redirect if already logged in ─────────────────────────────────────
+  useEffect(() => {
+    if (isHydrated && isAuthenticated) {
+      let target = from;
+      if (admin?.role === "scanner" && (from === "/dashboard" || from === "/")) {
+        target = "/scanner";
+      }
+      navigate(target, { replace: true });
+    }
+  }, [isHydrated, isAuthenticated, admin, from, navigate]);
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();

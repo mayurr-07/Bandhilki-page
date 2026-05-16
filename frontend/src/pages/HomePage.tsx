@@ -245,13 +245,14 @@ function MobileNav({ isOpen, onClose, hubRoute, isAuthenticated }: { isOpen: boo
 }
 
 export function HomePage() {
-  const { isAuthenticated, admin } = useAuthStore();
+  const { isAuthenticated, admin, isHydrated } = useAuthStore();
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const hubRoute = useMemo(() => {
+    if (!isHydrated) return "/"; // Keep on home while hydrating
     if (!isAuthenticated) return "/login";
     return admin?.role === "scanner" ? "/scanner" : "/dashboard";
-  }, [isAuthenticated, admin]);
+  }, [isHydrated, isAuthenticated, admin]);
   const journeyRef = useRef<HTMLDivElement | null>(null);
   const ctaRef = useRef<HTMLDivElement | null>(null);
 

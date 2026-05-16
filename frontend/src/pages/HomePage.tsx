@@ -196,7 +196,7 @@ function AnimatedCounter({ value, suffix }: { value: number; suffix: string }) {
   return <span ref={ref} className="bg-gradient-to-b from-white to-zinc-500 bg-clip-text text-transparent">{display}{suffix}</span>;
 }
 
-function MobileNav({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
+function MobileNav({ isOpen, onClose, hubRoute, isAuthenticated }: { isOpen: boolean; onClose: () => void; hubRoute: string; isAuthenticated: boolean }) {
   return (
     <AnimatePresence>
       {isOpen && (
@@ -233,8 +233,8 @@ function MobileNav({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }
                   <ArrowRight className="h-4 w-4 opacity-0 transition-all group-hover:translate-x-1 group-hover:opacity-100" />
                 </a>
               ))}
-              <Link to="/login" onClick={onClose} className="mt-4 rounded-2xl bg-gradient-to-r from-rose-600 via-red-500 to-fuchsia-600 px-5 py-4 text-center text-sm font-bold text-white shadow-[0_0_35px_rgba(244,63,94,0.3)]">
-                Join the Movement
+              <Link to={hubRoute} onClick={onClose} className="mt-4 rounded-2xl bg-gradient-to-r from-rose-600 via-red-500 to-fuchsia-600 px-5 py-4 text-center text-sm font-bold text-white shadow-[0_0_35px_rgba(244,63,94,0.3)]">
+                {isAuthenticated ? "Enter the Hub" : "Join the Movement"}
               </Link>
             </div>
           </motion.div>
@@ -247,6 +247,11 @@ function MobileNav({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }
 export function HomePage() {
   const { isAuthenticated, admin } = useAuthStore();
   const [mobileOpen, setMobileOpen] = useState(false);
+
+  const hubRoute = useMemo(() => {
+    if (!isAuthenticated) return "/login";
+    return admin?.role === "scanner" ? "/scanner" : "/dashboard";
+  }, [isAuthenticated, admin]);
   const journeyRef = useRef<HTMLDivElement | null>(null);
   const ctaRef = useRef<HTMLDivElement | null>(null);
 
@@ -314,7 +319,12 @@ export function HomePage() {
         <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(3,3,4,0.1),#030304_95%)]" />
       </div>
 
-      <MobileNav isOpen={mobileOpen} onClose={() => setMobileOpen(false)} />
+      <MobileNav 
+        isOpen={mobileOpen} 
+        onClose={() => setMobileOpen(false)} 
+        hubRoute={hubRoute}
+        isAuthenticated={isAuthenticated}
+      />
 
       {/* REFINED NAVIGATION */}
       <header className="fixed left-0 right-0 top-0 z-50 px-4 py-6 sm:px-6 lg:px-8">
@@ -342,22 +352,16 @@ export function HomePage() {
           </nav>
 
           <div className="hidden items-center gap-4 lg:flex">
-            {isAuthenticated ? (
-              <Link 
-                to={admin?.role === "scanner" ? "/scanner" : "/dashboard"} 
-                className="rounded-2xl border border-white/10 bg-white/[0.04] px-5 py-2.5 text-xs font-bold uppercase tracking-widest text-zinc-300 transition hover:bg-white/[0.09] hover:text-white"
-              >
-                Admin Hub
-              </Link>
-            ) : (
-              <Link 
-                to="/login" 
-                className="rounded-2xl border border-white/10 bg-white/[0.04] px-5 py-2.5 text-xs font-bold uppercase tracking-widest text-zinc-300 transition hover:bg-white/[0.09] hover:text-white"
-              >
-                Admin Hub
-              </Link>
-            )}
-            <Link to="/login" className="rounded-2xl bg-gradient-to-r from-rose-600 via-red-500 to-fuchsia-600 px-6 py-2.5 text-xs font-bold uppercase tracking-widest text-white shadow-[0_0_25px_rgba(244,63,94,0.3)] transition hover:shadow-[0_0_45px_rgba(244,63,94,0.45)] hover:-translate-y-0.5">
+            <Link 
+              to={hubRoute} 
+              className="rounded-2xl border border-white/10 bg-white/[0.04] px-5 py-2.5 text-xs font-bold uppercase tracking-widest text-zinc-300 transition hover:bg-white/[0.09] hover:text-white"
+            >
+              Admin Hub
+            </Link>
+            <Link 
+              to={hubRoute} 
+              className="rounded-2xl bg-gradient-to-r from-rose-600 via-red-500 to-fuchsia-600 px-6 py-2.5 text-xs font-bold uppercase tracking-widest text-white shadow-[0_0_25px_rgba(244,63,94,0.3)] transition hover:shadow-[0_0_45px_rgba(244,63,94,0.45)] hover:-translate-y-0.5"
+            >
               {isAuthenticated ? "Enter Hub" : "Enter Now"}
             </Link>
           </div>
@@ -401,10 +405,10 @@ export function HomePage() {
             </p>
 
             <div className="gsap-hero mt-14 flex flex-col items-center gap-4 sm:flex-row sm:justify-center">
-              <Link to="/login" className="group relative inline-flex h-16 items-center justify-center gap-3 rounded-[24px] bg-gradient-to-r from-rose-600 via-red-500 to-fuchsia-600 px-10 font-black uppercase tracking-widest text-white shadow-[0_0_50px_rgba(244,63,94,0.35)] transition-all duration-500 hover:-translate-y-1 hover:shadow-[0_0_80px_rgba(244,63,94,0.5)]">
-                Start Journey <ArrowRight className="h-5 w-5 transition-transform group-hover:translate-x-1.5" />
+              <Link to={hubRoute} className="group relative inline-flex h-16 items-center justify-center gap-3 rounded-[24px] bg-gradient-to-r from-rose-600 via-red-500 to-fuchsia-600 px-10 font-black uppercase tracking-widest text-white shadow-[0_0_50px_rgba(244,63,94,0.35)] transition-all duration-500 hover:-translate-y-1 hover:shadow-[0_0_80px_rgba(244,63,94,0.5)]">
+                {isAuthenticated ? "Enter Hub" : "Start Journey"} <ArrowRight className="h-5 w-5 transition-transform group-hover:translate-x-1.5" />
               </Link>
-              <Link to="/dashboard" className="inline-flex h-16 items-center justify-center rounded-[24px] border border-white/10 bg-white/[0.05] px-10 font-bold uppercase tracking-widest text-white backdrop-blur-xl transition-all duration-500 hover:-translate-y-1 hover:border-white/20 hover:bg-white/[0.1]">
+              <Link to={hubRoute} className="inline-flex h-16 items-center justify-center rounded-[24px] border border-white/10 bg-white/[0.05] px-10 font-bold uppercase tracking-widest text-white backdrop-blur-xl transition-all duration-500 hover:-translate-y-1 hover:border-white/20 hover:bg-white/[0.1]">
                 Creator Access
               </Link>
             </div>
@@ -559,14 +563,14 @@ export function HomePage() {
             
             <div className="mt-16 flex flex-col items-center gap-5 sm:flex-row sm:justify-center">
               <Link 
-                to={isAuthenticated ? (admin?.role === "scanner" ? "/scanner" : "/dashboard") : "/login"} 
+                to={hubRoute} 
                 className="group relative inline-flex h-18 items-center justify-center gap-4 rounded-[30px] bg-gradient-to-r from-rose-600 via-red-500 to-fuchsia-600 px-12 font-black uppercase tracking-widest text-white shadow-[0_0_60px_rgba(244,63,94,0.4)] transition-all duration-500 hover:-translate-y-1.5 hover:shadow-[0_0_90px_rgba(244,63,94,0.6)]"
               >
                 {isAuthenticated ? "Enter the Hub" : "Secure Your Spot"} 
                 <ArrowRight className="h-6 w-6 transition-transform group-hover:translate-x-2" />
               </Link>
               <Link 
-                to={isAuthenticated ? (admin?.role === "scanner" ? "/scanner" : "/dashboard") : "/login"} 
+                to={hubRoute} 
                 className="inline-flex h-18 items-center justify-center rounded-[30px] border border-white/10 bg-white/[0.06] px-12 font-bold uppercase tracking-widest text-white backdrop-blur-xl transition-all duration-500 hover:-translate-y-1.5 hover:border-white/20 hover:bg-white/[0.12]"
               >
                 Creator Hub

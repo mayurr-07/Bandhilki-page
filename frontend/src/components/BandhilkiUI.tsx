@@ -219,14 +219,16 @@ export function Sidebar({ admin }: { admin: AdminProfile }) {
 
   return (
     <aside className="glass-panel relative flex h-full min-h-[calc(100vh-2rem)] w-full min-w-0 flex-col rounded-[28px] p-4 sm:p-5">
-      <div className="mb-8 flex items-center gap-3">
-        <div className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-rose-500/40 bg-gradient-to-br from-rose-500/20 to-fuchsia-500/10 shadow-[0_0_24px_rgba(239,68,68,0.22)]">
-          <Video className="h-5 w-5 text-rose-300" />
-          <span className="absolute inset-0 rounded-2xl bg-[radial-gradient(circle_at_top,_rgba(244,63,94,0.22),transparent_60%)]" />
+      <div className="mb-8 flex items-center gap-3 px-1">
+        <div className="relative flex h-14 w-auto shrink-0 items-center justify-center">
+          <img 
+            src="/logo.png" 
+            alt="Bandhilki" 
+            className="h-full w-auto object-contain drop-shadow-[0_0_15px_rgba(251,113,133,0.2)]" 
+          />
         </div>
-        <div className="min-w-0">
-          <p className="truncate text-lg font-semibold tracking-wide text-white">BANDHILKI</p>
-          <p className="truncate text-xs text-zinc-500">Creator Control Hub</p>
+        <div className="hidden min-w-0 flex-col lg:flex">
+          <p className="truncate text-[10px] font-bold uppercase tracking-[0.2em] text-zinc-500">Creator Hub</p>
         </div>
       </div>
 

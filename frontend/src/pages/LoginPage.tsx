@@ -1,5 +1,5 @@
 import { motion } from "framer-motion";
-import { ArrowRight, AlertCircle, LockKeyhole, Mail, Sparkles } from "lucide-react";
+import { ArrowRight, AlertCircle, LockKeyhole, Mail } from "lucide-react";
 import { FormEvent, useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { Loader, PremiumButton } from "../components/BandhilkiUI";
@@ -54,8 +54,12 @@ export function LoginPage() {
         className="glass-panel relative z-10 w-full max-w-md rounded-[32px] p-8"
       >
         <div className="mb-8 text-center">
-          <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-[24px] border border-rose-500/35 bg-gradient-to-br from-rose-500/20 to-fuchsia-500/10 shadow-[0_0_28px_rgba(239,68,68,0.22)]">
-            <Sparkles className="h-7 w-7 text-rose-300" />
+          <div className="mx-auto mb-5 flex h-20 w-auto items-center justify-center">
+            <img 
+              src="/logo.png" 
+              alt="Bandhilki Logo" 
+              className="h-full w-auto object-contain drop-shadow-[0_0_30px_rgba(251,113,133,0.3)]" 
+            />
           </div>
           <h1 className="text-3xl font-semibold tracking-tight text-white">Hub Login</h1>
           <p className="mt-3 text-sm leading-6 text-zinc-400">

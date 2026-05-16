@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useBandhilkiStore } from "../store/useBandhilkiStore";
+import { useAuthStore } from "../store/useAuthStore";
 import { fetchRegistrations, usersEqual } from "../services/neonApi";
 
 const ACTIVE_POLL_INTERVAL_MS = 5_000;   // 5 s when tab visible
@@ -22,6 +23,7 @@ export function useRealtimeRegistrations(
 ): { isLoading: boolean; error: string | null; refetch: () => void } {
   const setUsers   = useBandhilkiStore((state) => state.setUsers);
   const allUsers   = useBandhilkiStore((state) => state.users);
+  const { token, isAuthenticated } = useAuthStore();
 
   const [isLoading, setIsLoading] = useState(false);
   const [error,     setError]     = useState<string | null>(null);
@@ -47,7 +49,7 @@ export function useRealtimeRegistrations(
 
   // ── Core poll (all deps are refs → stable reference forever) ──────────
   const poll = useCallback(async () => {
-    if (!isMountedRef.current) return;
+    if (!isMountedRef.current || !token || !isAuthenticated) return;
     setIsLoading(true);
 
     try {

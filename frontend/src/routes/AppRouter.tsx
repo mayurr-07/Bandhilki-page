@@ -16,6 +16,13 @@ import { useRealtimeRegistrations } from "../hooks/useRealtimeRegistrations";
 import { useAuthStore } from "../store/useAuthStore";
 
 function GlobalPoller() {
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  if (!isAuthenticated) return null;
+  
+  return <RealtimePoller />;
+}
+
+function RealtimePoller() {
   useRealtimeRegistrations();
   return null;
 }

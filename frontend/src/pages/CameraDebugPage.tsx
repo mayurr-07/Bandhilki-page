@@ -86,7 +86,7 @@ export const CameraDebugPage = () => {
           height: '100%',
           objectFit: 'cover',
           display: 'block',
-          background: '#000'
+          background: 'transparent'
         }}
       />
       

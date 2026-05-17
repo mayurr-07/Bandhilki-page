@@ -10,7 +10,6 @@ import { PresentPage } from "../pages/PresentPage";
 import { ScannerPage } from "../pages/ScannerPage";
 import { ScannerProfilePage } from "../pages/ScannerProfilePage";
 import { SettingsPage } from "../pages/SettingsPage";
-import { CameraDebugPage } from "../pages/CameraDebugPage";
 import { RequireAuth } from "../components/RequireAuth";
 import { useRealtimeRegistrations } from "../hooks/useRealtimeRegistrations";
 import { useAuthStore } from "../store/useAuthStore";
@@ -53,7 +52,6 @@ export function AppRouter() {
         <Route path="/scanner"       element={<RequireAuth allowedRoles={["admin", "scanner"]}><ScannerPage /></RequireAuth>} />
         <Route path="/profile"       element={<RequireAuth allowedRoles={["admin", "scanner"]}><ScannerProfilePage /></RequireAuth>} />
         <Route path="/settings"      element={<RequireAuth allowedRoles={["admin"]}><SettingsPage /></RequireAuth>} />
-        <Route path="/camera-debug"  element={<CameraDebugPage />} />
 
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

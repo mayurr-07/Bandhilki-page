@@ -133,7 +133,7 @@ export function ScannerPage() {
   console.log("[SCANNER] Component render");
 
   const [cameraStatus, setCameraStatus] = useState<CameraStatus>("starting");
-  const [isMobile, setIsMobile] = useState(false);
+  const [isMobile, setIsMobile] = useState(() => window.innerWidth < 768);
 
   useEffect(() => {
     const check = () => {

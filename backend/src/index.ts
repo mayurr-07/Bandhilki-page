@@ -14,6 +14,7 @@ import { requireAuth, requireRole } from "./middleware/authMiddleware";
 import { closeMailTransporter, initMailService } from "./services/mailService";
 import adminRoutes from "./routes/adminRoutes";
 import { startGoogleAutoSync } from "./services/googleAutoSync";
+import attendanceRoutes from "./routes/attendanceRoutes";
 
 initMailService();
 
@@ -82,6 +83,7 @@ app.use("/api/users",         userRoutes);
 app.use("/api/email",         emailRoutes);
 app.use("/api/export",        exportRoutes);
 app.use("/api/sync",          syncRoutes);
+app.use("/api/attendance",    attendanceRoutes);
 
 const PORT = process.env.PORT || 5000;
 

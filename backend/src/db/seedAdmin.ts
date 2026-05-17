@@ -31,7 +31,7 @@ async function seedAdmin() {
   console.log("✅ Table ready.");
 
   const email    = "admin@bandhilki.com";
-  const password = "Admin@123";
+  const password = "Mayur@880";
   const name     = "BANDHILKI Admin";
 
   const hash = await hashPassword(password);
@@ -39,16 +39,13 @@ async function seedAdmin() {
   const result = await db.query(
     `INSERT INTO admins (name, email, password_hash, role)
      VALUES ($1, $2, $3, 'admin')
-     ON CONFLICT (email) DO NOTHING
+     ON CONFLICT (email) DO UPDATE
+     SET password_hash = EXCLUDED.password_hash, name = EXCLUDED.name, role = EXCLUDED.role
      RETURNING id, name, email, role`,
     [name, email, hash]
   );
 
-  if (result.rowCount && result.rowCount > 0) {
-    console.log(`✅ Admin seeded: ${email} / ${password}`);
-  } else {
-    console.log(`ℹ️  Admin already exists: ${email} (skipped)`);
-  }
+  console.log(`✅ Admin seeded/updated: ${email} with password: ${password}`);
 
   await db.end();
   process.exit(0);

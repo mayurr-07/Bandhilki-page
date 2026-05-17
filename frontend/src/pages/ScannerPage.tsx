@@ -132,8 +132,24 @@ export function ScannerPage() {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   console.log("[SCANNER] Component render");
 
-
   const [cameraStatus, setCameraStatus] = useState<CameraStatus>("starting");
+  const [isMobile, setIsMobile] = useState(() => window.innerWidth < 768);
+
+  useEffect(() => {
+    const check = () => {
+      const isWindowMobile = window.innerWidth < 768;
+      setIsMobile((prev) => {
+        if (prev !== isWindowMobile) {
+          console.log("[SCANNER] Viewport boundary crossed. Setting isMobile to:", isWindowMobile);
+          return isWindowMobile;
+        }
+        return prev;
+      });
+    };
+    check();
+    window.addEventListener("resize", check);
+    return () => window.removeEventListener("resize", check);
+  }, []);
 
   // ─── Audio Refs ──────────────────────────────────────────────────────────
   const successAudioRef = useRef<HTMLAudioElement | null>(null);
@@ -491,7 +507,83 @@ export function ScannerPage() {
 
 
 
-  return (
+  const MobileUI = (
+    <div className="fixed inset-0 bg-black overflow-hidden select-none">
+      <style>{`
+        #${SCANNER_ELEMENT_ID} { 
+          position: absolute !important; 
+          inset: 0 !important; 
+          z-index: 1 !important;
+          background: #000 !important;
+          display: block !important;
+        }
+        #${SCANNER_ELEMENT_ID} video {
+          display: block !important;
+          visibility: visible !important;
+          opacity: 1 !important;
+          width: 100% !important;
+          height: 100% !important;
+          object-fit: cover !important;
+        }
+      `}</style>
+
+      {/* Raw Video Layer */}
+      <CameraStream videoRef={videoRef} id={SCANNER_ELEMENT_ID} />
+
+      {/* Mobile Overlays (Safe Z-Index) */}
+      <div className="absolute inset-0 pointer-events-none z-10 flex flex-col justify-between p-4">
+        {/* Top bar: Status & Restart */}
+        <div className="flex items-center justify-between pointer-events-auto">
+          <div className="inline-flex items-center gap-2 rounded-full border border-rose-500/25 bg-black/60 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-rose-100 backdrop-blur-md">
+            <span className="relative flex h-2 w-2">
+              <span className={cn("absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75", cameraStatus === "live" && "animate-ping")} />
+              <span className="relative inline-flex h-2 w-2 rounded-full bg-rose-400" />
+            </span>
+            {cameraStatus === "live" ? "Live" : "Offline"}
+          </div>
+          <button
+            onClick={() => void startScanner()}
+            className="flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-black/40 text-white active:scale-95 transition-transform"
+          >
+            <RefreshCcw className={cn("h-5 w-5", cameraStatus === "starting" && "animate-spin")} />
+          </button>
+        </div>
+
+        {/* Bottom bar: HUD & Helper */}
+        <div className="flex flex-col gap-3 pointer-events-auto">
+          <motion.div
+            key={`${scannerState}-${cameraStatus}`}
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            className={cn("rounded-2xl border p-4 backdrop-blur-md bg-black/50", statusCopy.tone)}
+          >
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-black/40 text-white">
+                <statusCopy.icon className="h-5 w-5" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="mb-0.5">
+                  <StatusBadge status={scannerState} />
+                </div>
+                <h2 className="truncate text-base font-bold text-white">{statusCopy.title}</h2>
+                <p className="truncate text-[10px] text-zinc-300">{statusCopy.sub}</p>
+                {(scannerState === "success" || scannerState === "duplicate") && statusCopy.email && (
+                  <p className="truncate text-[9px] text-zinc-500 mt-0.5">{statusCopy.email}</p>
+                )}
+              </div>
+            </div>
+          </motion.div>
+
+          <div className="rounded-xl border border-white/8 bg-black/40 p-3 text-center">
+            <p className="text-[10px] text-zinc-400 uppercase tracking-widest font-bold">Scanner: {admin.name}</p>
+            <p className="text-[9px] text-zinc-500 mt-0.5">Scan BANDHILKI QR codes for fast entry.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+
+  const DesktopUI = (
     <DashboardLayout
       title="Scanner"
       subtitle="Backend-verified QR entry — production-grade, token-based attendance."
@@ -506,8 +598,8 @@ export function ScannerPage() {
           width: 100% !important;
           height: 100% !important;
           object-fit: cover !important;
-          border-radius: inherit;
-          z-index: 1 !important;
+          border-radius: 28px;
+          z-index: 10 !important;
         }
         #${SCANNER_ELEMENT_ID} video {
           display: block !important;
@@ -517,29 +609,20 @@ export function ScannerPage() {
           height: 100% !important;
           object-fit: cover !important;
           background: transparent !important;
-          z-index: 1 !important;
+          z-index: 10 !important;
         }
       `}</style>
 
       <div className="flex flex-col gap-5 max-w-5xl mx-auto">
         <AnalyticsCard title="Live Scanner" subtitle="Event Mode: Backend-verified token entry." className="w-full">
           <div className="flex flex-col gap-6">
-            
-            {/* Unified Scanner Frame: absolute full screen on mobile, nested card on desktop */}
-            <div className="fixed inset-0 z-[120] bg-black select-none md:relative md:inset-auto md:z-10 md:h-[450px] lg:h-[600px] md:w-full md:overflow-hidden md:rounded-[32px] md:border md:border-rose-500/30 md:shadow-[0_0_60px_rgba(244,63,94,0.18)]">
-              
-              {/* Stable video player node (NEVER unmounted) */}
+            <div className="scanner-frame relative h-[500px] md:h-[450px] lg:h-[600px] w-full overflow-hidden rounded-[32px] border border-rose-500/30 bg-black shadow-[0_0_60px_rgba(244,63,94,0.18)]">
               <CameraStream videoRef={videoRef} id={SCANNER_ELEMENT_ID} />
 
-              {/* 1. Guideline Dashed Border Overlay (Desktop only) */}
-              <div className="pointer-events-none absolute inset-8 sm:inset-10 rounded-[28px] border border-dashed border-white/20 z-20 hidden md:block" />
+              <div className="pointer-events-none absolute inset-8 sm:inset-10 rounded-[28px] border border-dashed border-white/20 z-20" />
 
-              {/* 2. Mobile Scanner Guideline Overlay (Mobile only) */}
-              <div className="pointer-events-none absolute inset-x-8 top-[30%] bottom-[30%] rounded-[24px] border border-dashed border-rose-500/30 z-20 md:hidden" />
-
-              {/* 3. Top Control Overlay (Shared, styled responsively) */}
-              <div className="absolute inset-x-4 top-4 md:inset-auto md:right-6 md:top-6 z-30 flex items-center justify-between md:flex-col md:items-end gap-2">
-                <div className="inline-flex items-center gap-2 rounded-full border border-rose-500/25 bg-black/60 px-3 py-1.5 md:px-4 md:py-2 text-[10px] font-bold uppercase tracking-[0.2em] text-rose-100 backdrop-blur-xl">
+              <div className="absolute right-6 top-6 z-30 flex flex-col items-end gap-2">
+                <div className="inline-flex items-center gap-2 rounded-full border border-rose-500/25 bg-black/60 px-4 py-2 text-[10px] font-bold uppercase tracking-[0.2em] text-rose-100 backdrop-blur-xl">
                   <span className="relative flex h-2 w-2">
                     <span className={cn("absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75", cameraStatus === "live" && "animate-ping")} />
                     <span className="relative inline-flex h-2 w-2 rounded-full bg-rose-400" />
@@ -548,60 +631,52 @@ export function ScannerPage() {
                 </div>
                 <button
                   onClick={() => void startScanner()}
-                  className="flex h-9 w-9 md:h-10 md:w-10 items-center justify-center rounded-full border border-white/10 bg-black/40 text-white transition hover:bg-black/60 active:scale-95 pointer-events-auto"
+                  className="flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-black/40 text-white transition hover:bg-black/60 active:scale-95"
                 >
                   <RefreshCcw className={cn("h-4 w-4", cameraStatus === "starting" && "animate-spin")} />
                 </button>
               </div>
 
-              {/* 4. Bottom Status Overlay (Shared, styled responsively) */}
-              <div className="absolute bottom-4 inset-x-4 md:bottom-6 md:left-6 md:right-6 z-30">
+              <div className="absolute bottom-6 left-6 right-6 z-30">
                 <motion.div
                   key={`${scannerState}-${cameraStatus}`}
                   initial={{ opacity: 0, y: 12 }}
                   animate={{ opacity: 1, y: 0 }}
-                  className={cn("rounded-[24px] md:rounded-[28px] border p-4 md:p-6 backdrop-blur-xl", statusCopy.tone)}
+                  className={cn("rounded-[28px] border p-6 backdrop-blur-xl", statusCopy.tone)}
                 >
-                  <div className="flex items-start gap-3 md:gap-4">
-                    <div className="flex h-11 w-11 md:h-14 md:w-14 shrink-0 items-center justify-center rounded-xl md:rounded-2xl border border-white/10 bg-black/40 text-white">
-                      <statusCopy.icon className="h-6 w-6 md:h-7 md:w-7" />
+                  <div className="flex items-start gap-4">
+                    <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-black/40 text-white">
+                      <statusCopy.icon className="h-7 w-7" />
                     </div>
                     <div className="min-w-0 flex-1">
-                      <div className="mb-1 md:mb-2 flex items-center gap-3">
+                      <div className="mb-2 flex items-center gap-3">
                         <StatusBadge status={scannerState} />
                       </div>
-                      <h2 className="truncate text-lg md:text-2xl lg:text-3xl font-bold tracking-tight text-white">{statusCopy.title}</h2>
-                      <p className="mt-0.5 line-clamp-1 text-[10px] md:text-sm font-medium text-zinc-300 uppercase tracking-wide">{statusCopy.sub}</p>
+                      <h2 className="truncate text-2xl lg:text-3xl font-bold tracking-tight text-white">{statusCopy.title}</h2>
+                      <p className="mt-1 line-clamp-1 text-sm font-medium text-zinc-300 uppercase tracking-wide">{statusCopy.sub}</p>
                       {(scannerState === "success" || scannerState === "duplicate") && statusCopy.email && (
-                        <p className="mt-0.5 text-[9px] md:text-xs text-zinc-500">{statusCopy.email}</p>
+                        <p className="mt-1 text-xs text-zinc-500">{statusCopy.email}</p>
                       )}
                     </div>
                   </div>
                 </motion.div>
               </div>
-
             </div>
 
-            {/* Bottom Actions footer panel (Desktop only) */}
-            <div className="hidden md:flex items-center justify-between gap-4 rounded-[28px] border border-white/8 bg-white/[0.03] p-6">
+            <div className="flex items-center justify-between gap-4 rounded-[28px] border border-white/8 bg-white/[0.03] p-6">
               <div className="flex-1">
                 <p className="text-[10px] font-black uppercase tracking-widest text-zinc-500">Scanner Assistant</p>
                 <p className="mt-1 text-xs text-zinc-400">Point your camera at the QR code. If the feed freezes, use the reset button.</p>
               </div>
               <PremiumButton variant="outline" size="sm" className="px-8" onClick={() => void startScanner()}>Restart Scanner</PremiumButton>
             </div>
-
-            {/* Mobile Footer branding (Mobile only) */}
-            <div className="fixed bottom-4 inset-x-4 z-[130] rounded-xl border border-white/8 bg-black/40 p-3 text-center md:hidden pointer-events-none">
-              <p className="text-[10px] text-zinc-400 uppercase tracking-widest font-bold">Scanner: {admin.name}</p>
-              <p className="text-[9px] text-zinc-500 mt-0.5">Scan BANDHILKI QR codes for fast entry.</p>
-            </div>
-
           </div>
         </AnalyticsCard>
       </div>
     </DashboardLayout>
   );
+
+  return isMobile ? MobileUI : DesktopUI;
 }
 
 // Keep unused import happy — Download is used in SelectedPage QR modal

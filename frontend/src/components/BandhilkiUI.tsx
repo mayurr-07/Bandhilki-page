@@ -907,12 +907,13 @@ export function ActionButton({
   tooltip: string;
   onClick: () => void;
   disabled?: boolean;
-  variant?: "default" | "danger" | "primary";
+  variant?: "default" | "danger" | "primary" | "success";
 }) {
   const variantClass = {
     default: "text-zinc-400 hover:text-white hover:border-rose-500/30 hover:bg-white/8",
     danger: "text-rose-400/70 hover:text-rose-300 hover:border-rose-500/30 hover:bg-rose-500/10",
     primary: "text-fuchsia-300/70 hover:text-fuchsia-200 hover:border-fuchsia-500/30 hover:bg-fuchsia-500/10",
+    success: "text-emerald-400/70 hover:text-emerald-300 hover:border-emerald-500/30 hover:bg-emerald-500/10",
   };
 
   return (

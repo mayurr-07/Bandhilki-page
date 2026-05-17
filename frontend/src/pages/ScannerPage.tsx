@@ -574,7 +574,7 @@ export function ScannerPage() {
           height: 100% !important;
           object-fit: cover !important;
           border-radius: 28px;
-          z-index: 1 !important;
+          z-index: 10 !important;
         }
         #${SCANNER_ELEMENT_ID} video {
           display: block !important;
@@ -584,19 +584,19 @@ export function ScannerPage() {
           height: 100% !important;
           object-fit: cover !important;
           background: #000 !important;
-          z-index: 2 !important;
+          z-index: 10 !important;
         }
       `}</style>
 
       <div className="flex flex-col gap-5 max-w-5xl mx-auto">
         <AnalyticsCard title="Live Scanner" subtitle="Event Mode: Backend-verified token entry." className="w-full">
           <div className="flex flex-col gap-6">
-            <div className="scanner-frame relative min-h-[600px] w-full overflow-hidden rounded-[32px] border border-rose-500/30 bg-black shadow-[0_0_60px_rgba(244,63,94,0.18)]">
+            <div className="scanner-frame relative h-[500px] md:h-[450px] lg:h-[600px] w-full overflow-hidden rounded-[32px] border border-rose-500/30 bg-black shadow-[0_0_60px_rgba(244,63,94,0.18)]">
               <video id={SCANNER_ELEMENT_ID} autoPlay playsInline muted />
 
-              <div className="pointer-events-none absolute inset-8 sm:inset-10 rounded-[28px] border border-dashed border-white/20 z-10" />
+              <div className="pointer-events-none absolute inset-8 sm:inset-10 rounded-[28px] border border-dashed border-white/20 z-20" />
 
-              <div className="absolute right-6 top-6 z-20 flex flex-col items-end gap-2">
+              <div className="absolute right-6 top-6 z-30 flex flex-col items-end gap-2">
                 <div className="inline-flex items-center gap-2 rounded-full border border-rose-500/25 bg-black/60 px-4 py-2 text-[10px] font-bold uppercase tracking-[0.2em] text-rose-100 backdrop-blur-xl">
                   <span className="relative flex h-2 w-2">
                     <span className={cn("absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75", cameraStatus === "live" && "animate-ping")} />
@@ -612,7 +612,7 @@ export function ScannerPage() {
                 </button>
               </div>
 
-              <div className="absolute bottom-6 left-6 right-6 z-20">
+              <div className="absolute bottom-6 left-6 right-6 z-30">
                 <motion.div
                   key={`${scannerState}-${cameraStatus}`}
                   initial={{ opacity: 0, y: 12 }}

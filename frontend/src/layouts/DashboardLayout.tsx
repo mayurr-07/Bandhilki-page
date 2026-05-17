@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from "framer-motion";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useState, useEffect } from "react";
 import { Sidebar, Topbar } from "../components/BandhilkiUI";
 import { useAuthStore } from "../store/useAuthStore";
 import { cn } from "../utils/cn";
@@ -19,6 +19,26 @@ export function DashboardLayout({
   if (!admin) return null;
 
   const [isMobileOpen, setIsMobileOpen] = useState(false);
+  const [isDesktop, setIsDesktop] = useState(() => {
+    if (typeof window !== "undefined") {
+      return window.matchMedia("(min-width: 1280px)").matches;
+    }
+    return true;
+  });
+
+  useEffect(() => {
+    const media = window.matchMedia("(min-width: 1280px)");
+    const listener = (e: MediaQueryListEvent) => {
+      setIsDesktop(e.matches);
+    };
+    if (media.addEventListener) {
+      media.addEventListener("change", listener);
+      return () => media.removeEventListener("change", listener);
+    } else {
+      media.addListener(listener);
+      return () => media.removeListener(listener);
+    }
+  }, []);
 
   return (
     <div className="min-h-screen bg-[#09090b] text-white">
@@ -27,45 +47,49 @@ export function DashboardLayout({
       
       <div className="relative mx-auto max-w-[1920px] px-3 py-4 sm:px-5 lg:px-6 lg:py-6">
         {/* Desktop Layout (XL+) */}
-        <div className={cn(
-          "hidden xl:grid xl:gap-5 2xl:gap-6",
-          rightPanel 
-            ? "xl:grid-cols-[280px_minmax(0,1fr)_360px] 2xl:grid-cols-[300px_minmax(0,1fr)_400px]" 
-            : "xl:grid-cols-[280px_minmax(0,1fr)] 2xl:grid-cols-[300px_minmax(0,1fr)]"
-        )}>
-          <Sidebar admin={admin} />
-          <div className="min-w-0">
-            <Topbar admin={admin} title={title} subtitle={subtitle} />
-            <motion.main 
-              initial={{ opacity: 0, y: 12 }} 
-              animate={{ opacity: 1, y: 0 }} 
-              transition={{ duration: 0.4, ease: [0.23, 1, 0.32, 1] }}
-              className="min-h-[calc(100vh-12rem)]"
-            >
-              {children}
-            </motion.main>
+        {isDesktop && (
+          <div className={cn(
+            "hidden xl:grid xl:gap-5 2xl:gap-6",
+            rightPanel 
+              ? "xl:grid-cols-[280px_minmax(0,1fr)_360px] 2xl:grid-cols-[300px_minmax(0,1fr)_400px]" 
+              : "xl:grid-cols-[280px_minmax(0,1fr)] 2xl:grid-cols-[300px_minmax(0,1fr)]"
+          )}>
+            <Sidebar admin={admin} />
+            <div className="min-w-0">
+              <Topbar admin={admin} title={title} subtitle={subtitle} />
+              <motion.main 
+                initial={{ opacity: 0, y: 12 }} 
+                animate={{ opacity: 1, y: 0 }} 
+                transition={{ duration: 0.4, ease: [0.23, 1, 0.32, 1] }}
+                className="min-h-[calc(100vh-12rem)]"
+              >
+                {children}
+              </motion.main>
+            </div>
+            {rightPanel && <div className="min-w-0 h-fit sticky top-6">{rightPanel}</div>}
           </div>
-          {rightPanel && <div className="min-w-0 h-fit sticky top-6">{rightPanel}</div>}
-        </div>
+        )}
 
         {/* Tablet/Mobile Layout (<XL) */}
-        <div className="xl:hidden flex flex-col gap-5 min-w-0">
-          <Topbar
-            admin={admin}
-            title={title}
-            subtitle={subtitle}
-            onMenuClick={() => setIsMobileOpen(true)}
-          />
-          <motion.main
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.4, ease: [0.23, 1, 0.32, 1] }}
-            className="flex flex-col gap-5 min-w-0"
-          >
-            <div className="min-w-0">{children}</div>
-            {rightPanel && <div className="min-w-0">{rightPanel}</div>}
-          </motion.main>
-        </div>
+        {!isDesktop && (
+          <div className="xl:hidden flex flex-col gap-5 min-w-0">
+            <Topbar
+              admin={admin}
+              title={title}
+              subtitle={subtitle}
+              onMenuClick={() => setIsMobileOpen(true)}
+            />
+            <motion.main
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.4, ease: [0.23, 1, 0.32, 1] }}
+              className="flex flex-col gap-5 min-w-0"
+            >
+              <div className="min-w-0">{children}</div>
+              {rightPanel && <div className="min-w-0">{rightPanel}</div>}
+            </motion.main>
+          </div>
+        )}
       </div>
 
       {/* Mobile Sidebar Overlay */}

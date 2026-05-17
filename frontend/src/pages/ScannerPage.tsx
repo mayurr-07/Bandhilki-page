@@ -604,7 +604,7 @@ export function ScannerPage() {
       <div className="flex flex-col gap-5 max-w-5xl mx-auto">
         <AnalyticsCard title="Live Scanner" subtitle="Event Mode: Backend-verified token entry." className="w-full">
           <div className="flex flex-col gap-6">
-            <div className="scanner-frame relative isolate h-[500px] md:h-[450px] lg:h-[600px] w-full overflow-hidden rounded-[32px] border border-rose-500/30 bg-black md:bg-transparent shadow-[0_0_60px_rgba(244,63,94,0.18)]">
+            <div className="scanner-frame relative isolate h-[500px] md:h-[450px] lg:h-[600px] w-full overflow-hidden md:overflow-visible rounded-[32px] md:rounded-none border border-rose-500/30 bg-black md:bg-transparent shadow-[0_0_60px_rgba(244,63,94,0.18)]">
               <CameraStream videoRef={videoRef} id={SCANNER_ELEMENT_ID} />
 
               <div className="pointer-events-none absolute inset-8 sm:inset-10 rounded-[28px] border border-dashed border-white/20 z-20" />

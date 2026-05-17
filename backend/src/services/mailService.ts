@@ -27,300 +27,404 @@ function extractBase64(dataUrl: string): string {
 }
 
 // ─── HTML email template ──────────────────────────────────────────────────────
-function buildInviteHtml(name: string, qrToken: string): string {
-  return `
-<!DOCTYPE html>
-<html lang="en">
+const INVITE_HTML_TEMPLATE = `<!DOCTYPE html>
+<html lang="en" xmlns="http://www.w3.org/1999/xhtml" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">
 <head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>BANDHILKI – Event Invitation</title>
-<style>
-  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap');
-  * { margin: 0; padding: 0; box-sizing: border-box; }
-  body {
-    background: #0a0a0a;
-    font-family: 'Inter', system-ui, -apple-system, sans-serif;
-    color: #e4e4e7;
-    -webkit-font-smoothing: antialiased;
-  }
-  .wrapper {
-    max-width: 560px;
-    margin: 0 auto;
-    background: #111111;
-    border-radius: 24px;
-    overflow: hidden;
-    border: 1px solid rgba(255,255,255,0.07);
-  }
-  /* Header */
-  .header {
-    background: linear-gradient(135deg, #1a0a0a 0%, #0d0d0d 40%, #1a0520 100%);
-    padding: 40px 40px 32px;
-    text-align: center;
-    border-bottom: 1px solid rgba(239,68,68,0.18);
-    position: relative;
-    overflow: hidden;
-  }
-  .header::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background: radial-gradient(ellipse at 50% -20%, rgba(239,68,68,0.12) 0%, transparent 60%);
-    pointer-events: none;
-  }
-  .logo-text {
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 0.35em;
-    text-transform: uppercase;
-    color: rgba(239,68,68,0.7);
-    margin-bottom: 16px;
-  }
-  .header h1 {
-    font-size: 32px;
-    font-weight: 800;
-    letter-spacing: -0.03em;
-    color: #ffffff;
-    text-shadow: 0 0 40px rgba(239,68,68,0.3);
-  }
-  .header h1 span { color: #ef4444; }
-  .header-sub {
-    margin-top: 8px;
-    font-size: 13px;
-    color: rgba(255,255,255,0.38);
-    letter-spacing: 0.04em;
-  }
-  /* Body */
-  .body { padding: 36px 40px; }
-  .greeting {
-    font-size: 22px;
-    font-weight: 700;
-    color: #ffffff;
-    margin-bottom: 12px;
-  }
-  .greeting span { color: #ef4444; }
-  .body p {
-    font-size: 14px;
-    line-height: 1.7;
-    color: #a1a1aa;
-    margin-bottom: 12px;
-  }
-  /* QR block */
-  .qr-block {
-    margin: 28px 0;
-    background: linear-gradient(135deg, #1a0a0a, #1a0520);
-    border: 1px solid rgba(239,68,68,0.2);
-    border-radius: 20px;
-    padding: 28px 24px;
-    text-align: center;
-  }
-  .qr-block img {
-    width: 200px;
-    height: 200px;
-    border-radius: 12px;
-    border: 2px solid rgba(255,255,255,0.08);
-    display: block;
-    margin: 0 auto 16px;
-  }
-  .qr-label {
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: 0.25em;
-    text-transform: uppercase;
-    color: rgba(239,68,68,0.6);
-    margin-bottom: 8px;
-  }
-  .qr-token {
-    font-family: 'Courier New', Courier, monospace;
-    font-size: 12px;
-    color: rgba(255,255,255,0.5);
-    word-break: break-all;
-    background: rgba(255,255,255,0.04);
-    border-radius: 10px;
-    padding: 8px 12px;
-    border: 1px solid rgba(255,255,255,0.06);
-  }
-  /* Instructions */
-  .instructions {
-    background: rgba(255,255,255,0.03);
-    border: 1px solid rgba(255,255,255,0.07);
-    border-radius: 16px;
-    padding: 20px 24px;
-    margin: 20px 0;
-  }
-  .instructions-title {
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 0.2em;
-    text-transform: uppercase;
-    color: rgba(255,255,255,0.3);
-    margin-bottom: 14px;
-  }
-  .instruction-item {
-    display: flex;
-    align-items: flex-start;
-    gap: 12px;
-    margin-bottom: 10px;
-  }
-  .instruction-item:last-child { margin-bottom: 0; }
-  .step-badge {
-    min-width: 22px;
-    height: 22px;
-    border-radius: 50%;
-    background: rgba(239,68,68,0.15);
-    border: 1px solid rgba(239,68,68,0.3);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 10px;
-    font-weight: 700;
-    color: #ef4444;
-    flex-shrink: 0;
-    margin-top: 1px;
-  }
-  .instruction-item p {
-    font-size: 13px;
-    color: #a1a1aa;
-    margin: 0;
-    line-height: 1.5;
-  }
-  /* CTA Banner */
-  .cta-banner {
-    background: linear-gradient(135deg, rgba(239,68,68,0.12), rgba(217,70,239,0.08));
-    border: 1px solid rgba(239,68,68,0.25);
-    border-radius: 16px;
-    padding: 18px 24px;
-    text-align: center;
-    margin: 20px 0 0;
-  }
-  .cta-banner p {
-    font-size: 13px;
-    font-weight: 600;
-    color: rgba(255,255,255,0.85);
-    margin: 0;
-    letter-spacing: 0.01em;
-  }
-  .cta-banner span { color: #ef4444; }
-  /* Footer */
-  .footer {
-    padding: 24px 40px;
-    border-top: 1px solid rgba(255,255,255,0.06);
-    text-align: center;
-  }
-  .footer p {
-    font-size: 11px;
-    color: rgba(255,255,255,0.22);
-    line-height: 1.6;
-    margin: 0;
-  }
-</style>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="x-apple-disable-message-reformatting">
+    <meta name="color-scheme" content="light dark">
+    <meta name="supported-color-schemes" content="light dark">
+    <title>Bandhilki - Premium Creator Event</title>
+    <style type="text/css">
+        body, p, h1, h2, h3, h4, h5, h6 { margin: 0; padding: 0; }
+        body, table, td, a { -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%; }
+        table, td { mso-table-lspace: 0pt; mso-table-rspace: 0pt; }
+        img { -ms-interpolation-mode: bicubic; border: 0; height: auto; line-height: 100%; outline: none; text-decoration: none; display: block; }
+        table { border-collapse: collapse !important; }
+        body { height: 100% !important; margin: 0 !important; padding: 0 !important; width: 100% !important; background-color: #000000; }
+        
+        a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !important; font-size: inherit !important; font-family: inherit !important; font-weight: inherit !important; line-height: inherit !important; }
+
+        @media screen and (max-width: 600px) {
+            .container { width: 100% !important; max-width: 100% !important; }
+            .mobile-padding { padding-left: 20px !important; padding-right: 20px !important; }
+            .mobile-block { display: block !important; width: 100% !important; box-sizing: border-box !important; margin-bottom: 20px !important; }
+            .mobile-hide { display: none !important; height: 0 !important; max-height: 0 !important; overflow: hidden !important; }
+            .mobile-btn { display: block !important; width: 100% !important; box-sizing: border-box !important; margin-bottom: 15px !important; text-align: center !important; }
+            .hero-title { font-size: 38px !important; line-height: 44px !important; letter-spacing: 4px !important; }
+            .hero-subtitle { font-size: 11px !important; letter-spacing: 3px !important; }
+            .card-padding { padding: 40px 20px !important; }
+            .cta-text { font-size: 15px !important; padding: 25px 40px !important; letter-spacing: 4px !important; }
+        }
+    </style>
+    <!--[if mso]>
+    <style type="text/css">
+        body, table, td, p, a, h1, h2, h3, h4, h5 { font-family: Arial, sans-serif !important; }
+    </style>
+    <![endif]-->
 </head>
-<body>
-<div style="padding: 24px 16px; background: #0a0a0a;">
-  <div class="wrapper">
+<body style="margin: 0; padding: 0; width: 100%; background-color: #000000; -webkit-font-smoothing: antialiased;">
 
-    <!-- Header -->
-    <div class="header">
-      <p class="logo-text">Official Invitation</p>
-      <h1>BANDH<span>I</span>LKI</h1>
-      <p class="header-sub">Your BANDHILKI Event Entry Pass</p>
-    </div>
+<table border="0" cellpadding="0" cellspacing="0" width="100%" style="background-color: #000000;">
+    <tr>
+        <td align="center" valign="top">
+            
+            <!-- MAIN CONTAINER -->
+            <table border="0" cellpadding="0" cellspacing="0" width="600" class="container" style="background-color: #000000; max-width: 600px; margin: 0 auto;">
+                
+                <!-- HEADER WITH LOGO -->
+                <tr>
+                    <td align="center" style="padding: 40px 20px 30px 20px;">
+                        <img src="{{LOGO_IMAGE}}" alt="Bandhilki Logo" width="50" style="display: block; border: 0; margin: 0 auto 20px auto; max-width: 50px;" />
+                        <h1 style="color: #D4AF37; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 16px; font-weight: 900; letter-spacing: 10px; margin: 0; text-transform: uppercase;">BANDHILKI</h1>
+                        <p style="color: #444444; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 9px; letter-spacing: 6px; margin: 12px 0 0 0; text-transform: uppercase;">Events That Bond</p>
+                    </td>
+                </tr>
 
-    <!-- Body -->
-    <div class="body">
-      <p class="greeting">You're invited, <span>${name}</span>! 🎉</p>
-      <p>
-        We're thrilled to confirm your selection for the BANDHILKI event.
-        Your exclusive QR code is attached below — this is your entry pass to the event.
-      </p>
-      <p>
-        Please keep this email safe and present your QR code at the entry gate for verification.
-      </p>
+                <!-- CINEMATIC HERO (SEAMLESS MERGE) -->
+                <tr>
+                    <td align="center" style="padding: 0; line-height: 0; font-size: 0;">
+                        <img src="{{HERO_IMAGE}}" alt="Legendary Creator Event" width="600" style="display: block; width: 100%; max-width: 600px; background-color: #050505; border: none; margin: 0; padding: 0;" />
+                    </td>
+                </tr>
+                <tr>
+                    <!-- Using a dark gradient fallback to black to create a cinematic fade illusion from the image -->
+                    <td align="center" style="background-color: #000000; background: linear-gradient(to bottom, #111111 0%, #000000 25%); padding: 60px 20px 70px 20px;">
+                        <h2 class="hero-title" style="color: #FFFFFF; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 54px; font-weight: 900; margin: 0; letter-spacing: 6px; line-height: 60px; text-transform: uppercase;">YOU’RE<br>OFFICIALLY IN</h2>
+                        
+                        <table border="0" cellpadding="0" cellspacing="0" width="100%" style="margin: 40px 0;">
+                            <tr>
+                                <td align="center">
+                                    <div style="height: 1px; width: 60px; background-color: #D4AF37; margin: 0 auto; line-height: 1px; font-size: 1px; opacity: 0.8;">&nbsp;</div>
+                                </td>
+                            </tr>
+                        </table>
+                        
+                        <p class="hero-subtitle" style="color: #D4AF37; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 14px; margin: 0; letter-spacing: 5px; text-transform: uppercase; font-weight: bold;">Join the legend. Be part of the experience.</p>
+                    </td>
+                </tr>
 
-      <!-- QR Block -->
-      <div class="qr-block">
-        <p class="qr-label">Your Entry QR Code</p>
-        <img
-          src="cid:bandhilki-qr"
-          alt="BANDHILKI QR"
-          width="240"
-          height="240"
-          style="display:block;margin:0 auto;border-radius:16px;"
-        />
-        <p class="qr-label" style="margin-top: 12px;">Security Token</p>
-        <div class="qr-token">${qrToken}</div>
-      </div>
+                <!-- LUXURY CONFIRMATION -->
+                <tr>
+                    <td align="center" style="padding: 0 20px;" class="mobile-padding">
+                        <table border="0" cellpadding="0" cellspacing="0" width="100%" style="background-color: #030303; border: 1px solid #1A1A1A;">
+                            <tr>
+                                <td align="center" style="padding: 60px 40px;" class="card-padding">
+                                    <p style="color: #D4AF37; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 10px; letter-spacing: 4px; text-transform: uppercase; margin: 0 0 30px 0; font-weight: bold;">Exclusive Invitation Accepted</p>
+                                    <p style="color: #FFFFFF; font-family: Georgia, 'Times New Roman', serif; font-size: 28px; font-style: italic; margin: 0 0 20px 0;">Hello {{USER_NAME}},</p>
+                     <p style="color: #777777; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 16px; line-height: 30px; margin: 0; font-weight: 300;">
+  Your registration for
+  <span style="color: #FFFFFF; font-weight: 600; letter-spacing: 1px;">
+    {{EVENT_NAME}}
+  </span>
+  has been formally verified. You have officially secured your place among the legends.
+</p>
+                                </td>
+                            </tr>
+                        </table>
+                    </td>
+                </tr>
 
-      <!-- Instructions -->
-      <div class="instructions">
-        <p class="instructions-title">Entry Instructions</p>
-        <div class="instruction-item">
-          <div class="step-badge">1</div>
-          <p>Save this email or take a screenshot of your QR code.</p>
-        </div>
-        <div class="instruction-item">
-          <div class="step-badge">2</div>
-          <p>Arrive at the venue and proceed to the entry gate.</p>
-        </div>
-        <div class="instruction-item">
-          <div class="step-badge">3</div>
-          <p>Present your QR code to the BANDHILKI scanner operator.</p>
-        </div>
-        <div class="instruction-item">
-          <div class="step-badge">4</div>
-          <p>Your attendance will be marked instantly — no printed ticket needed.</p>
-        </div>
-      </div>
+                <!-- PREMIUM GOLD DIVIDER -->
+                <tr>
+                    <td align="center" style="padding: 50px 0;">
+                        <table border="0" cellpadding="0" cellspacing="0" width="40">
+                            <tr><td style="border-top: 1px solid #D4AF37; line-height: 1px; font-size: 1px; opacity: 0.6;">&nbsp;</td></tr>
+                        </table>
+                    </td>
+                </tr>
 
-      <!-- CTA Banner -->
-      <div class="cta-banner">
-        <p>⚡ <span>Show this QR code at the entry gate</span> for instant verification.</p>
-      </div>
-    </div>
+                <!-- LEGENDARY VIP ACCESS PASS -->
+                <tr>
+                    <td align="center" style="padding: 0 20px;" class="mobile-padding">
+                        <table border="0" cellpadding="0" cellspacing="0" width="100%" style="background-color: #020202; border: 1px solid #151515;">
+                            <tr>
+                                <td align="center" style="padding: 8px;">
+                                    <table border="0" cellpadding="0" cellspacing="0" width="100%" style="border: 1px solid #D4AF37; padding: 70px 20px;">
+                                        <tr>
+                                            <td align="center">
+                                                <h3 style="color: #FFFFFF; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 26px; font-weight: 900; margin: 0 0 15px 0; letter-spacing: 10px; text-transform: uppercase;">VIP ACCESS PASS</h3>
+                                                <p style="color: #D4AF37; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 11px; letter-spacing: 4px; text-transform: uppercase; margin: 0 0 50px 0; font-weight: bold;">Present this credential for exclusive entry</p>
+                                                
+                                                <!-- Luxury QR Frame -->
+                                                <table border="0" cellpadding="0" cellspacing="0" style="background-color: #FFFFFF; padding: 15px;">
+                                                    <tr>
+                                                        <td align="center" style="border: 1px solid #CCCCCC; padding: 10px;">
+                                                            <img src="{{QR_IMAGE}}" alt="VIP QR Code" width="220" height="220" style="display: block; width: 220px; height: 220px; border: 0;" />
+                                                        </td>
+                                                    </tr>
+                                                </table>
+                                                
+                                                <p style="color: #666666; font-family: Georgia, 'Times New Roman', serif; font-size: 15px; font-style: italic; letter-spacing: 1px; margin: 50px 0 0 0;">Your access has been secured.</p>
+                                            </td>
+                                        </tr>
+                                    </table>
+                                </td>
+                            </tr>
+                        </table>
+                    </td>
+                </tr>
 
-    <!-- Footer -->
-    <div class="footer">
-      <p>
-        This invitation was issued exclusively for <strong>${name}</strong>.<br/>
-        Do not share your QR code — it is unique to your registration.<br/>
-        © BANDHILKI Events. All rights reserved.
-      </p>
-    </div>
+                <!-- PREMIUM GOLD DIVIDER -->
+                <tr>
+                    <td align="center" style="padding: 50px 0;">
+                        <table border="0" cellpadding="0" cellspacing="0" width="40">
+                            <tr><td style="border-top: 1px solid #D4AF37; line-height: 1px; font-size: 1px; opacity: 0.6;">&nbsp;</td></tr>
+                        </table>
+                    </td>
+                </tr>
 
-  </div>
-</div>
+                <!-- 3 LUXURY CINEMATIC CARDS (EVENT DETAILS) -->
+                <tr>
+                    <td align="center" style="padding: 0 20px;" class="mobile-padding">
+                        <!--[if mso]>
+                        <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                        <tr>
+                        <td width="180" valign="top">
+                        <![endif]-->
+                        <table border="0" cellpadding="0" cellspacing="0" width="180" align="left" class="mobile-block" style="background-color: #040404; border-top: 2px solid #D4AF37;">
+                            <tr>
+                                <td align="center" style="padding: 40px 15px;">
+                                    <p style="color: #666666; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 10px; letter-spacing: 4px; text-transform: uppercase; margin: 0 0 15px 0; font-weight: bold;">Date</p>
+                                    <p style="color: #FFFFFF; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 17px; font-weight: 300; margin: 0; line-height: 26px; letter-spacing: 1px;">{{EVENT_DATE}}</p>
+                                </td>
+                            </tr>
+                        </table>
+                        <!--[if mso]>
+                        </td>
+                        <td width="10" valign="top"></td>
+                        <td width="180" valign="top">
+                        <![endif]-->
+                        <table border="0" cellpadding="0" cellspacing="0" width="10" align="left" class="mobile-hide">
+                            <tr><td style="font-size: 1px; line-height: 1px;">&nbsp;</td></tr>
+                        </table>
+                        <table border="0" cellpadding="0" cellspacing="0" width="180" align="left" class="mobile-block" style="background-color: #040404; border-top: 2px solid #D4AF37;">
+                            <tr>
+                                <td align="center" style="padding: 40px 15px;">
+                                    <p style="color: #666666; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 10px; letter-spacing: 4px; text-transform: uppercase; margin: 0 0 15px 0; font-weight: bold;">Time</p>
+                                    <p style="color: #FFFFFF; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 17px; font-weight: 300; margin: 0; line-height: 26px; letter-spacing: 1px;">{{EVENT_TIME}}</p>
+                                </td>
+                            </tr>
+                        </table>
+                        <!--[if mso]>
+                        </td>
+                        <td width="10" valign="top"></td>
+                        <td width="180" valign="top">
+                        <![endif]-->
+                        <table border="0" cellpadding="0" cellspacing="0" width="10" align="left" class="mobile-hide">
+                            <tr><td style="font-size: 1px; line-height: 1px;">&nbsp;</td></tr>
+                        </table>
+                        <table border="0" cellpadding="0" cellspacing="0" width="180" align="left" class="mobile-block" style="background-color: #040404; border-top: 2px solid #D4AF37;">
+                            <tr>
+                                <td align="center" style="padding: 40px 15px;">
+                                    <p style="color: #666666; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 10px; letter-spacing: 4px; text-transform: uppercase; margin: 0 0 15px 0; font-weight: bold;">Venue</p>
+                                    <p style="color: #FFFFFF; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 17px; font-weight: 300; margin: 0; line-height: 26px; letter-spacing: 1px;">{{EVENT_VENUE}}</p>
+                                </td>
+                            </tr>
+                        </table>
+                        <!--[if mso]>
+                        </td>
+                        </tr>
+                        </table>
+                        <![endif]-->
+                        <div style="clear: both;"></div>
+                    </td>
+                </tr>
+
+                <!-- PREMIUM GOLD DIVIDER -->
+                <tr>
+                    <td align="center" style="padding: 50px 0;">
+                        <table border="0" cellpadding="0" cellspacing="0" width="40">
+                            <tr><td style="border-top: 1px solid #D4AF37; line-height: 1px; font-size: 1px; opacity: 0.6;">&nbsp;</td></tr>
+                        </table>
+                    </td>
+                </tr>
+
+                <!-- IMPORTANT NOTES -->
+                <tr>
+                    <td align="center" style="padding: 0 20px;" class="mobile-padding">
+                        <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                            <tr>
+                                <td align="center" style="padding: 50px 40px; border: 1px solid #1A1A1A; background-color: #020202;">
+                                    <h4 style="color: #D4AF37; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 12px; letter-spacing: 5px; text-transform: uppercase; margin: 0 0 30px 0; font-weight: bold;">Important Access Information</h4>
+                                    <ul style="color: #777777; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 14px; line-height: 30px; margin: 0; padding: 0 0 0 20px; text-align: left; font-weight: 300;">
+                                        <li style="margin-bottom: 12px;">Have your exclusive QR code ready upon arrival.</li>
+                                        <li style="margin-bottom: 12px;">Arrive early to experience the seamless entry sequence.</li>
+                                        <li style="margin-bottom: 0;">Access is strictly subject to final security verification.</li>
+                                    </ul>
+                                </td>
+                            </tr>
+                        </table>
+                    </td>
+                </tr>
+
+                <!-- CINEMATIC ENDING SPACING -->
+                <tr>
+                    <td align="center" style="padding: 70px 0 30px 0;">
+                        <table border="0" cellpadding="0" cellspacing="0" width="40">
+                            <tr><td style="border-top: 1px solid #D4AF37; line-height: 1px; font-size: 1px; opacity: 0.6;">&nbsp;</td></tr>
+                        </table>
+                    </td>
+                </tr>
+
+                <!-- LEGENDARY CTA BUTTON -->
+                <tr>
+                    <td align="center" style="padding: 0 20px;" class="mobile-padding">
+                        <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                            <tr>
+                                <td align="center">
+                                    <!-- Double border luxury effect -->
+                                    <table border="0" cellpadding="0" cellspacing="0">
+                                        <tr>
+                                            <td align="center" style="border: 1px solid #D4AF37; padding: 6px;">
+                                                <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                                                    <tr>
+                                                        <td align="center" bgcolor="#D4AF37" style="background-color: #D4AF37;">
+                                                            <a href="{{CTA_LINK}}" target="_blank" class="cta-text" style="display: block; color: #000000; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 18px; font-weight: 900; text-decoration: none; padding: 28px 80px; text-transform: uppercase; letter-spacing: 6px;">ENTER THE LEGEND</a>
+                                                        </td>
+                                                    </tr>
+                                                </table>
+                                            </td>
+                                        </tr>
+                                    </table>
+                                </td>
+                            </tr>
+                        </table>
+                    </td>
+                </tr>
+
+                <!-- PREMIUM SOCIAL SECTION -->
+                <tr>
+                    <td align="center" style="padding: 80px 20px 60px 20px;" class="mobile-padding">
+                        <p style="color: #D4AF37; font-family: Georgia, 'Times New Roman', serif; font-size: 18px; font-style: italic; margin: 0 0 15px 0; letter-spacing: 1px;">The journey continues</p>
+                        <p style="color: #FFFFFF; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 26px; font-weight: 900; letter-spacing: 8px; text-transform: uppercase; margin: 0 0 20px 0;">FOLLOW THE LEGEND</p>
+                        <p style="color: #666666; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 13px; font-weight: 300; letter-spacing: 2px; margin: 0 0 50px 0; text-transform: uppercase;">Stay connected to the creator journey.</p>
+                        
+                        <table border="0" cellpadding="0" cellspacing="0">
+                            <tr>
+                                <td align="center">
+                                    <!--[if mso]>
+                                    <table border="0" cellspacing="0" cellpadding="0">
+                                    <tr>
+                                    <td align="center" style="padding: 0 10px;">
+                                    <![endif]-->
+                                    <a href="https://www.instagram.com/shreemanlegend/" target="_blank" class="mobile-btn" style="display: inline-block; background-color: #050505; color: #D4AF37; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 11px; font-weight: 600; text-decoration: none; padding: 20px 45px; border: 1px solid #1A1A1A; text-transform: uppercase; letter-spacing: 4px; margin: 0 10px;">Instagram</a>
+                                    <!--[if mso]>
+                                    </td>
+                                    <td align="center" style="padding: 0 10px;">
+                                    <![endif]-->
+                                    <a href="https://www.youtube.com/@shreemanlegendliveofficial" target="_blank" class="mobile-btn" style="display: inline-block; background-color: #050505; color: #D4AF37; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 11px; font-weight: 600; text-decoration: none; padding: 20px 45px; border: 1px solid #1A1A1A; text-transform: uppercase; letter-spacing: 4px; margin: 0 10px;">YouTube</a>
+                                    <!--[if mso]>
+                                    </td>
+                                    </tr>
+                                    </table>
+                                    <![endif]-->
+                                </td>
+                            </tr>
+                        </table>
+                    </td>
+                </tr>
+
+                <!-- CINEMATIC ENDING -->
+                <tr>
+                    <td align="center" style="padding: 50px 20px 80px 20px;" class="mobile-padding">
+                        <table border="0" cellpadding="0" cellspacing="0" width="40" style="margin-bottom: 40px;">
+                            <tr><td style="border-top: 1px solid #222222; line-height: 1px; font-size: 1px;">&nbsp;</td></tr>
+                        </table>
+                        <h2 style="color: #FFFFFF; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 22px; font-weight: 900; letter-spacing: 10px; text-transform: uppercase; margin: 0 0 30px 0;">THE COMMUNITY AWAITS</h2>
+                        <p style="color: #D4AF37; font-family: Georgia, 'Times New Roman', serif; font-size: 24px; font-style: italic; line-height: 40px; margin: 0; letter-spacing: 1px;">This is more than an event.<br>It’s an experience.</p>
+                    </td>
+                </tr>
+
+                <!-- LUXURY FOOTER -->
+                <tr>
+                    <td align="center" style="padding: 60px 20px; border-top: 1px solid #111111; background-color: #030303;">
+                        <img src="{{LOGO_IMAGE}}" alt="Bandhilki" width="30" style="display: block; border: 0; margin: 0 auto 25px auto; max-width: 30px; opacity: 0.5;" />
+                        <p style="color: #555555; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 10px; letter-spacing: 5px; text-transform: uppercase; margin: 0 0 20px 0; font-weight: bold;">Bandhilki × Premium Creator Experience</p>
+                        <p style="color: #333333; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 11px; margin: 0; letter-spacing: 2px;">Support: <a href="mailto:{{SUPPORT_CONTACT}}" style="color: #D4AF37; text-decoration: none;">{{SUPPORT_CONTACT}}</a></p>
+                    </td>
+                </tr>
+
+            </table>
+            <!-- END MAIN CONTAINER -->
+            
+        </td>
+    </tr>
+</table>
+
 </body>
-</html>
-`.trim();
+</html>`;
+
+function buildInviteHtml(name: string, qrToken: string, qrImageSrc: string = "cid:bandhilki-qr.png"): string {
+  const eventName = process.env.EVENT_NAME || "Bandhilki Event";
+  const eventDate = process.env.EVENT_DATE || "22 May 2026";
+  const eventTime = process.env.EVENT_TIME || "2:00 PM";
+  const eventVenue = process.env.EVENT_VENUE || "Mumbai";
+  const supportContact = process.env.SUPPORT_CONTACT || "Instagram: @shreemanlegend";
+  const ctaLink = process.env.CTA_LINK || "https://www.instagram.com/shreemanlegend/";
+  const heroImage = process.env.HERO_IMAGE_URL || "https://i.ibb.co/5x6bWYZV/Chat-GPT-Image-May-17-2026-12-50-30-PM.png";
+  const logoImage = process.env.LOGO_IMAGE_URL || "https://i.ibb.co/FkrZrwjF/logo-removebg-preview.png";
+
+  return INVITE_HTML_TEMPLATE
+    .replace(/{{USER_NAME}}/g, name)
+    .replace(/{{EVENT_NAME}}/g, eventName)
+    .replace(/{{EVENT_DATE}}/g, eventDate)
+    .replace(/{{EVENT_TIME}}/g, eventTime)
+    .replace(/{{EVENT_VENUE}}/g, eventVenue)
+    .replace(/{{SUPPORT_CONTACT}}/g, supportContact)
+    .replace(/{{CTA_LINK}}/g, ctaLink)
+    .replace(/{{HERO_IMAGE}}/g, heroImage)
+    .replace(/{{LOGO_IMAGE}}/g, logoImage)
+    .replace(/{{QR_IMAGE}}/g, qrImageSrc);
 }
 
 // ─── Build plain-text fallback ────────────────────────────────────────────────
 function buildInviteText(name: string, qrToken: string): string {
+  const eventName = process.env.EVENT_NAME || "Bandhilki Event";
+  const eventDate = process.env.EVENT_DATE || "22 May 2026";
+  const eventTime = process.env.EVENT_TIME || "2:00 PM";
+  const eventVenue = process.env.EVENT_VENUE || "Mumbai";
+  const supportContact = process.env.SUPPORT_CONTACT || "Instagram: @shreemanlegend";
+
   return [
-    "BANDHILKI – Official Event Invitation",
-    "======================================",
+    `🎟️ ${name}, Your VIP Access for ${eventName} is Confirmed`,
+    "=======================================================",
     "",
     `Hello ${name},`,
     "",
-    "You have been selected for the BANDHILKI event!",
-    "Your exclusive QR entry token is:",
+    `Your registration for ${eventName} has been formally verified.`,
+    `You have officially secured your place among the legends.`,
     "",
-    qrToken,
+    "EVENT DETAILS:",
+    `Date: ${eventDate}`,
+    `Time: ${eventTime}`,
+    `Venue: ${eventVenue}`,
+    "",
+    "Your exclusive QR entry pass is attached to this email.",
+    `Security Token: ${qrToken}`,
     "",
     "Entry Instructions:",
-    "1. Save this email or screenshot your QR code.",
+    "1. Save this email or take a screenshot of your QR code.",
     "2. Arrive at the venue and proceed to the entry gate.",
     "3. Present your QR code to the scanner operator.",
     "4. Your attendance is marked instantly — no printed ticket needed.",
     "",
+    `Support: ${supportContact}`,
+    "",
     "IMPORTANT: Do not share your QR code. It is unique to your registration.",
     "",
-    "© BANDHILKI Events",
+    "© BANDHILKI Events. All rights reserved.",
   ].join("\n");
 }
 
 // ─── Build PDF buffer ─────────────────────────────────────────────────────────
 function buildPdfAttachment(name: string, qrToken: string, qrBuffer: Buffer): Promise<Buffer> {
+  const eventName = process.env.EVENT_NAME || "Bandhilki Event";
+  const eventDate = process.env.EVENT_DATE || "22 May 2026";
+  const eventVenue = process.env.EVENT_VENUE || "Mumbai";
+
   return new Promise((resolve, reject) => {
     try {
       const doc = new PDFDocument({ margin: 40, size: "A4" });
@@ -328,12 +432,13 @@ function buildPdfAttachment(name: string, qrToken: string, qrBuffer: Buffer): Pr
       doc.on("data", (chunk) => chunks.push(chunk));
       doc.on("end", () => resolve(Buffer.concat(chunks)));
 
-      doc.fontSize(24).font("Helvetica-Bold").text("BANDHILKI Entry Pass", { align: "center" });
-      doc.moveDown(2);
+      doc.fontSize(24).font("Helvetica-Bold").text(`${eventName} - VIP Entry Pass`, { align: "center" });
+      doc.moveDown(1.5);
       
-      doc.fontSize(14).font("Helvetica").text(`Attendee: ${name}`, { align: "center" });
-      doc.fontSize(10).fillColor("#555").text(`Token: ${qrToken}`, { align: "center" });
-      doc.moveDown(2);
+      doc.fontSize(14).font("Helvetica-Bold").text(`Attendee: ${name}`, { align: "center" });
+      doc.fontSize(11).font("Helvetica").text(`Venue: ${eventVenue} | Date: ${eventDate}`, { align: "center" });
+      doc.fontSize(9).fillColor("#777777").text(`Security Passphrase: ${qrToken}`, { align: "center" });
+      doc.moveDown(1.5);
 
       // Center the QR code
       const qrSize = 250;
@@ -341,7 +446,7 @@ function buildPdfAttachment(name: string, qrToken: string, qrBuffer: Buffer): Pr
       doc.image(qrBuffer, x, doc.y, { width: qrSize, height: qrSize });
       doc.moveDown(15);
       
-      doc.fontSize(12).fillColor("#000").text("Show this QR at entry.", { align: "center" });
+      doc.fontSize(12).fillColor("#000").text("Present this credential for exclusive entry.", { align: "center" });
 
       doc.end();
     } catch (error) {
@@ -403,8 +508,14 @@ export async function sendInvitationEmail(
   const pdfBuffer = await buildPdfAttachment(name, qrToken, qrBuffer);
 
   const sendSmtpEmail = new Brevo.SendSmtpEmail();
-  sendSmtpEmail.subject = `🎉 Your BANDHILKI Invitation — ${name}`;
-  sendSmtpEmail.htmlContent = buildInviteHtml(name, qrToken);
+  
+  const eventName = process.env.EVENT_NAME || "Bandhilki Event";
+  const subjectTemplate = `🎟️ {{USER_NAME}}, Your VIP Access for {{EVENT_NAME}} is Confirmed`;
+  sendSmtpEmail.subject = subjectTemplate
+    .replace(/{{USER_NAME}}/g, name)
+    .replace(/{{EVENT_NAME}}/g, eventName);
+
+  sendSmtpEmail.htmlContent = buildInviteHtml(name, qrToken, "cid:bandhilki-qr.png");
   sendSmtpEmail.textContent = buildInviteText(name, qrToken);
   sendSmtpEmail.sender = { name: senderName, email: fromAddress };
   sendSmtpEmail.to = [{ email, name }];
@@ -424,13 +535,6 @@ export async function sendInvitationEmail(
       content: pdfBuffer.toString("base64"),
     }
   ];
-
-  // Note: Since Brevo doesn't natively support CID in the same way as SMTP, 
-  // we update the HTML template in-flight to use the correct CID if needed.
-  // Actually, I'll update the buildInviteHtml to use the matching name.
-  // But wait, the user said "Must keep: QR inline rendering".
-  // I'll update the HTML template to use cid:bandhilki-qr.png
-  sendSmtpEmail.htmlContent = sendSmtpEmail.htmlContent.replace('cid:bandhilki-qr', 'cid:bandhilki-qr.png');
 
   try {
     await apiInstance.sendTransacEmail(sendSmtpEmail);

@@ -601,22 +601,12 @@ export function ScannerPage() {
           border-radius: 28px;
           z-index: 10 !important;
         }
-        #${SCANNER_ELEMENT_ID} video {
-          display: block !important;
-          visibility: visible !important;
-          opacity: 1 !important;
-          width: 100% !important;
-          height: 100% !important;
-          object-fit: cover !important;
-          background: transparent !important;
-          z-index: 10 !important;
-        }
       `}</style>
 
       <div className="flex flex-col gap-5 max-w-5xl mx-auto">
         <AnalyticsCard title="Live Scanner" subtitle="Event Mode: Backend-verified token entry." className="w-full">
           <div className="flex flex-col gap-6">
-            <div className="scanner-frame relative h-[500px] md:h-[450px] lg:h-[600px] w-full overflow-hidden rounded-[32px] border border-rose-500/30 bg-black shadow-[0_0_60px_rgba(244,63,94,0.18)]">
+            <div className="scanner-frame relative isolate h-[500px] md:h-[450px] lg:h-[600px] w-full overflow-hidden rounded-[32px] border border-rose-500/30 bg-black shadow-[0_0_60px_rgba(244,63,94,0.18)]">
               <CameraStream videoRef={videoRef} id={SCANNER_ELEMENT_ID} />
 
               <div className="pointer-events-none absolute inset-8 sm:inset-10 rounded-[28px] border border-dashed border-white/20 z-20" />

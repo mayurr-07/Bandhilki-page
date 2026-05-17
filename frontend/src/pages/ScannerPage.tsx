@@ -593,13 +593,13 @@ export function ScannerPage() {
           position: absolute !important; 
           inset: 0 !important; 
           overflow: hidden !important; 
-          background: #000 !important;
+          background: transparent !important;
           display: block !important;
           width: 100% !important;
           height: 100% !important;
           object-fit: cover !important;
           border-radius: 28px;
-          z-index: 10 !important;
+          z-index: 1 !important;
         }
         #${SCANNER_ELEMENT_ID} video {
           display: block !important;
@@ -608,8 +608,8 @@ export function ScannerPage() {
           width: 100% !important;
           height: 100% !important;
           object-fit: cover !important;
-          background: #000 !important;
-          z-index: 10 !important;
+          background: transparent !important;
+          z-index: 1 !important;
         }
       `}</style>
 

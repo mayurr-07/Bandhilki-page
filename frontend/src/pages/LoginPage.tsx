@@ -91,7 +91,7 @@ export function LoginPage() {
                 required
                 autoComplete="email"
                 className="h-12 w-full rounded-2xl border border-white/10 bg-white/[0.03] pl-11 pr-4 text-white outline-none placeholder:text-zinc-500 focus:border-fuchsia-500/40"
-                placeholder="admin@bandhilki.com"
+                placeholder="xyz@gmail.com"
               />
             </div>
           </label>

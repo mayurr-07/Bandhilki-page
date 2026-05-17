@@ -10,7 +10,7 @@ import {
   ScanLine,
   ShieldAlert,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AnalyticsCard,
   PremiumButton,
@@ -25,6 +25,26 @@ import { useAuthStore } from "../store/useAuthStore";
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 const SCANNER_ELEMENT_ID = "bandhilki-live-qr-reader";
+
+interface CameraStreamProps {
+  videoRef: React.RefObject<HTMLVideoElement | null>;
+  id: string;
+}
+
+const CameraStream = React.memo(({ videoRef, id }: CameraStreamProps) => {
+  console.log("[SCANNER] Rendering stable CameraStream component");
+  return (
+    <video
+      ref={videoRef}
+      id={id}
+      autoPlay
+      playsInline
+      muted
+    />
+  );
+});
+
+CameraStream.displayName = "CameraStream";
 
 
 type CameraStatus = "starting" | "live" | "permission-denied" | "unavailable" | "in-use" | "error";
@@ -109,13 +129,23 @@ export function ScannerPage() {
   const onScanSuccessRef = useRef<(decodedText: string) => void>(() => { }); // stable ref for callback
   const hasMountedRef = useRef(false); // guard against double-init in StrictMode
   const isMountedRef = useRef(false); // track actual mount state
+  const videoRef = useRef<HTMLVideoElement | null>(null);
   console.log("[SCANNER] Component render");
 
   const [cameraStatus, setCameraStatus] = useState<CameraStatus>("starting");
   const [isMobile, setIsMobile] = useState(false);
 
   useEffect(() => {
-    const check = () => setIsMobile(window.innerWidth < 768);
+    const check = () => {
+      const isWindowMobile = window.innerWidth < 768;
+      setIsMobile((prev) => {
+        if (prev !== isWindowMobile) {
+          console.log("[SCANNER] Viewport boundary crossed. Setting isMobile to:", isWindowMobile);
+          return isWindowMobile;
+        }
+        return prev;
+      });
+    };
     check();
     window.addEventListener("resize", check);
     return () => window.removeEventListener("resize", check);
@@ -185,9 +215,9 @@ export function ScannerPage() {
         return;
       }
 
-      const videoElement = document.getElementById(SCANNER_ELEMENT_ID) as HTMLVideoElement;
+      const videoElement = videoRef.current;
       if (!videoElement) {
-        console.error("[SCANNER] Video element not found in DOM:", SCANNER_ELEMENT_ID);
+        console.error("[SCANNER] Video element reference not found in DOM");
         return;
       }
 
@@ -498,12 +528,7 @@ export function ScannerPage() {
       `}</style>
 
       {/* Raw Video Layer */}
-      <video
-        id={SCANNER_ELEMENT_ID}
-        autoPlay
-        muted
-        playsInline
-      />
+      <CameraStream videoRef={videoRef} id={SCANNER_ELEMENT_ID} />
 
       {/* Mobile Overlays (Safe Z-Index) */}
       <div className="absolute inset-0 pointer-events-none z-10 flex flex-col justify-between p-4">
@@ -592,7 +617,7 @@ export function ScannerPage() {
         <AnalyticsCard title="Live Scanner" subtitle="Event Mode: Backend-verified token entry." className="w-full">
           <div className="flex flex-col gap-6">
             <div className="scanner-frame relative h-[500px] md:h-[450px] lg:h-[600px] w-full overflow-hidden rounded-[32px] border border-rose-500/30 bg-black shadow-[0_0_60px_rgba(244,63,94,0.18)]">
-              <video id={SCANNER_ELEMENT_ID} autoPlay playsInline muted />
+              <CameraStream videoRef={videoRef} id={SCANNER_ELEMENT_ID} />
 
               <div className="pointer-events-none absolute inset-8 sm:inset-10 rounded-[28px] border border-dashed border-white/20 z-20" />
 

@@ -222,15 +222,85 @@ export const sendEmail = async (req: Request, res: Response) => {
       replyToEmail,
     });
 
-    // 4. Mark email_sent = true
+    // 4. Mark email_sent = true and set email_sent_at timestamp
     const result = await db.query(
-      `UPDATE users SET email_sent = true WHERE id = $1 RETURNING *`,
+      `UPDATE users SET email_sent = true, email_sent_at = COALESCE(email_sent_at, NOW()) WHERE id = $1 RETURNING *`,
       [id]
     );
 
     ok(res, result.rows[0], `Invitation email sent to ${user.email}`);
   } catch (error) {
     console.error("sendEmail error:", error);
+    fail(res, 500, error instanceof Error ? error.message : "Unknown error");
+  }
+};
+
+// ─── POST /api/users/:id/resend-email ─────────────────────────────────────────
+export const resendEmail = async (req: Request, res: Response) => {
+  const { id } = req.params;
+  const { senderName, replyToEmail } = req.body as {
+    senderName?: string;
+    replyToEmail?: string;
+  };
+
+  try {
+    // 1. Fetch full user record
+    const check = await db.query(`SELECT * FROM users WHERE id = $1`, [id]);
+    if (check.rowCount === 0) return fail(res, 404, "User not found");
+
+    const user = check.rows[0] as {
+      id: string;
+      name: string;
+      email: string;
+      qr_token: string | null;
+      qr_generated: boolean;
+      status: string;
+    };
+
+    // 2. Enforce QR token existence to reuse the exact same verification identity
+    if (!user.qr_token) {
+      return fail(res, 400, "No QR token exists for this registration. Send primary invitation first.");
+    }
+    const qrToken = user.qr_token;
+
+    // 3. Always regenerate the QR code graphic with the exact same payload
+    const qrPayload = JSON.stringify({
+      type: "BANDHILKI_ENTRY",
+      userId: user.id,
+      token: qrToken,
+    });
+
+    const qrImageBase64 = await QRCode.toDataURL(qrPayload, {
+      errorCorrectionLevel: "H",
+      type: "image/png",
+      width: 512,
+      margin: 2,
+      color: { dark: "#0f0f0f", light: "#ffffff" },
+    });
+
+    // 4. Send the same invitation email
+    await sendInvitationEmail({
+      name: user.name,
+      email: user.email,
+      qrToken,
+      qrImageBase64,
+      senderName,
+      replyToEmail,
+    });
+
+    // 5. Update resend tracking fields: email_resent_at and increment resent_count
+    const result = await db.query(
+      `UPDATE users 
+       SET email_resent_at = NOW(), 
+           resent_count = COALESCE(resent_count, 0) + 1 
+       WHERE id = $1 
+       RETURNING *`,
+      [id]
+    );
+
+    ok(res, result.rows[0], "Invitation resent successfully");
+  } catch (error) {
+    console.error("resendEmail error:", error);
     fail(res, 500, error instanceof Error ? error.message : "Unknown error");
   }
 };

@@ -32,7 +32,7 @@ import { useAuthStore } from "../store/useAuthStore";
 import { apiFetch } from "../services/api";
 import type { BandhilkiUser } from "../types";
 
-type ModalType = "view" | "bulk-qr" | "bulk-email" | "qr-preview" | null;
+type ModalType = "view" | "bulk-qr" | "bulk-email" | "qr-preview" | "resend-confirm" | null;
 
 const API_BASE =
   (import.meta as unknown as { env: Record<string, string> }).env
@@ -55,6 +55,13 @@ export function SelectedPage() {
 
   const [activeUserId, setActiveUserId] = useState<string | null>(null);
   const [modalType, setModalType] = useState<ModalType>(null);
+
+  const [resendUserId, setResendUserId] = useState<string | null>(null);
+  const [isResending, setIsResending] = useState(false);
+
+  const resendUser = useMemo(() => {
+    return resendUserId ? allUsers.find((u) => u.id === resendUserId) ?? null : null;
+  }, [resendUserId, allUsers]);
 
   const [qrPreview, setQrPreview] = useState<{
     userId: string;
@@ -124,6 +131,7 @@ export function SelectedPage() {
   const closeModal = useCallback(() => {
     setActiveUserId(null);
     setModalType(null);
+    setResendUserId(null);
   }, []);
 
   const handleGenerateQr = useCallback(
@@ -167,6 +175,25 @@ export function SelectedPage() {
     },
     [resendEmail, showToast]
   );
+
+  const handleResendConfirmation = useCallback((user: BandhilkiUser) => {
+    setResendUserId(user.id);
+    setModalType("resend-confirm");
+  }, []);
+
+  const handleResendExecute = useCallback(async () => {
+    if (!resendUserId || isResending) return;
+    setIsResending(true);
+    try {
+      await resendEmail(resendUserId);
+      showToast("Invitation resent successfully", "success");
+    } catch {
+      showToast("Failed to resend email", "error");
+    } finally {
+      setIsResending(false);
+      closeModal();
+    }
+  }, [resendUserId, isResending, resendEmail, showToast, closeModal]);
 
   const handleMoveToWaiting = useCallback(
     (user: BandhilkiUser) => {
@@ -328,14 +355,18 @@ export function SelectedPage() {
             <div className="flex items-center gap-2">
               <ActionButton icon={<Eye className="h-4 w-4" />} tooltip="View" onClick={() => handleViewUser(user)} />
               <ActionButton icon={<QrCode className="h-4 w-4" />} tooltip="QR" onClick={() => handleGenerateQr(user)} variant="primary" disabled={user.qrGenerated} />
-              <ActionButton icon={<Mail className="h-4 w-4" />} tooltip="Email" onClick={() => handleSendEmail(user)} variant="primary" disabled={user.emailSent} />
+              {user.emailSent ? (
+                <ActionButton icon={<Mail className="h-4 w-4 text-emerald-400" />} tooltip="Resend Invite" onClick={() => handleResendConfirmation(user)} variant="success" />
+              ) : (
+                <ActionButton icon={<Mail className="h-4 w-4" />} tooltip="Email" onClick={() => handleSendEmail(user)} variant="primary" />
+              )}
               <ActionButton icon={<MoveRight className="h-4 w-4" />} tooltip="Wait" onClick={() => handleMoveToWaiting(user)} />
             </div>
           );
         },
       },
     ],
-    [handleGenerateQr, handleMoveToWaiting, handleSendEmail, handleViewUser]
+    [handleGenerateQr, handleMoveToWaiting, handleSendEmail, handleResendConfirmation, handleViewUser]
   );
 
   return (
@@ -462,6 +493,25 @@ export function SelectedPage() {
               <PremiumButton className="flex-1 justify-center" variant="ghost" onClick={closeModal}>Cancel</PremiumButton>
             </div>
           </div>
+        </PremiumModal>
+
+        <PremiumModal isOpen={modalType === "resend-confirm" && Boolean(resendUser)} onClose={closeModal} title="Resend Invitation Email" size="sm">
+          {resendUser && (
+            <div className="space-y-5 p-2 text-center">
+              <Mail className="mx-auto h-12 w-12 text-emerald-400" />
+              <div className="space-y-1">
+                <p className="text-white font-semibold">Resend invitation email to:</p>
+                <p className="text-zinc-300 text-sm">{resendUser.name}</p>
+                <p className="text-zinc-500 text-xs font-mono">{resendUser.email}</p>
+              </div>
+              <div className="flex gap-3">
+                <PremiumButton className="flex-1 justify-center border-emerald-500/40 bg-gradient-to-r from-emerald-700/70 to-emerald-600/70 shadow-[0_0_22px_rgba(16,185,129,0.2)]" onClick={handleResendExecute} disabled={isResending}>
+                  {isResending ? "Sending..." : "Resend"}
+                </PremiumButton>
+                <PremiumButton className="flex-1 justify-center" variant="ghost" onClick={closeModal} disabled={isResending}>Cancel</PremiumButton>
+              </div>
+            </div>
+          )}
         </PremiumModal>
 
         <AnimatePresence>

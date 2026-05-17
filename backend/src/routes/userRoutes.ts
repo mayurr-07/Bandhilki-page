@@ -6,6 +6,7 @@ import {
   deleteUser,
   generateQr,
   sendEmail,
+  resendEmail,
 } from "../controllers/userController";
 import {
   bulkGenerateQr,
@@ -24,5 +25,6 @@ router.patch("/:id/present", presentUser);
 router.delete("/:id", deleteUser);
 router.post("/:id/generate-qr", generateQr);
 router.post("/:id/send-email", sendEmail);
+router.post("/:id/resend-email", resendEmail);
 
 export default router;

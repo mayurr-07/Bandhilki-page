@@ -383,7 +383,7 @@ export const useBandhilkiStore = create<BandhilkiState>()(
           ),
         }));
         try {
-          const res = await apiFetch<Record<string, unknown>>(`/users/${id}/send-email`, { method: "POST" });
+          const res = await apiFetch<Record<string, unknown>>(`/users/${id}/resend-email`, { method: "POST" });
           if (res.data) {
             set((state) => ({
               users: state.users.map((u) => (u.id === id ? mapApiUser(res.data as Record<string, unknown>) : u)),
@@ -391,6 +391,7 @@ export const useBandhilkiStore = create<BandhilkiState>()(
           }
         } catch (err) {
           console.error("[resendEmail] API error:", err);
+          throw err;
         }
       },
 

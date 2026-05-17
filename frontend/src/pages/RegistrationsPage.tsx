@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   Eye,
   Lock,
+  Mail,
   MoveRight,
   QrCode,
   Search,
@@ -44,6 +45,7 @@ type ActionModalType =
   | "keyword"
   | "view"
   | "delete-confirm"
+  | "resend-confirm"
   | null;
 
 // ─── Sub-components ─────────────────────────────────────────────────────────
@@ -102,6 +104,7 @@ export function RegistrationsPage() {
   const selectRandomUsersFromPool = useBandhilkiStore((state) => state.selectRandomUsersFromPool);
   const selectByCity          = useBandhilkiStore((state) => state.selectByCity);
   const selectByKeyword       = useBandhilkiStore((state) => state.selectByKeyword);
+  const resendEmail           = useBandhilkiStore((state) => state.resendEmail);
 
   // ── Local UI state ──────────────────────────────────────────────────────
   const [search,  setSearch]  = useState("");
@@ -113,6 +116,13 @@ export function RegistrationsPage() {
   const [activeUserId,   setActiveUserId]   = useState<string | null>(null);
   // FIX #5 – ID-only reference for the delete modal
   const [userToDeleteId, setUserToDeleteId] = useState<string | null>(null);
+
+  const [resendUserId, setResendUserId] = useState<string | null>(null);
+  const [isResending, setIsResending] = useState(false);
+
+  const resendUser = useMemo(() => {
+    return resendUserId ? users.find((u) => u.id === resendUserId) ?? null : null;
+  }, [resendUserId, users]);
 
   // Random selection fields
   const [randomCount,       setRandomCount]       = useState(MIN_SELECTION_COUNT);
@@ -196,6 +206,7 @@ export function RegistrationsPage() {
     setModalType(null);
     setActiveUserId(null);
     setUserToDeleteId(null);
+    setResendUserId(null);
     setCityValidationErr(false);
   }, []);
 
@@ -206,6 +217,25 @@ export function RegistrationsPage() {
     setRandomKeyword("");
     setRandomCountError(null);
   }, []);
+
+  const handleResendConfirmation = useCallback((user: BandhilkiUser) => {
+    setResendUserId(user.id);
+    setModalType("resend-confirm");
+  }, []);
+
+  const handleResendExecute = useCallback(async () => {
+    if (!resendUserId || isResending) return;
+    setIsResending(true);
+    try {
+      await resendEmail(resendUserId);
+      showToast("Invitation resent successfully", "success");
+    } catch {
+      showToast("Failed to resend email", "error");
+    } finally {
+      setIsResending(false);
+      closeModal();
+    }
+  }, [resendUserId, isResending, resendEmail, showToast, closeModal]);
 
   // ── Status-based row actions ─────────────────────────────────────────────
   const getStatusActions = useCallback(
@@ -221,6 +251,7 @@ export function RegistrationsPage() {
         case "selected":
           return [
             { label: "View",           icon: <Eye      className="h-4 w-4" />, action: () => { setActiveUserId(user.id); setModalType("view"); },       variant: "default"  as const },
+            { label: "Resend Invite",  icon: <Mail     className="h-4 w-4 text-emerald-400" />, action: () => { handleResendConfirmation(user); },     variant: "success"  as const },
             { label: "Move to Waiting",icon: <MoveRight className="h-4 w-4" />, action: () => { moveToWaiting(user.id); showToast(`${user.name} moved to Waiting`, "warning"); }, variant: "default" as const },
           ];
         case "waiting":
@@ -231,13 +262,14 @@ export function RegistrationsPage() {
           ];
         case "present":
           return [
-            { label: "View", icon: <Eye className="h-4 w-4" />, action: () => { setActiveUserId(user.id); setModalType("view"); }, variant: "default" as const },
+            { label: "View",          icon: <Eye      className="h-4 w-4" />, action: () => { setActiveUserId(user.id); setModalType("view"); }, variant: "default" as const },
+            { label: "Resend Invite", icon: <Mail     className="h-4 w-4 text-emerald-400" />, action: () => { handleResendConfirmation(user); }, variant: "success" as const },
           ];
         default:
           return [];
       }
     },
-    [moveToWaiting, selectUser, showToast]
+    [moveToWaiting, selectUser, showToast, handleResendConfirmation]
   );
 
   const columns = useMemo<ColumnDef<BandhilkiUser>[]>(
@@ -635,6 +667,25 @@ export function RegistrationsPage() {
             </div>
           </div>
         ) : null}
+      </PremiumModal>
+
+      <PremiumModal isOpen={modalType === "resend-confirm" && Boolean(resendUser)} onClose={closeModal} title="Resend Invitation Email" size="sm">
+        {resendUser && (
+          <div className="space-y-5 p-2 text-center">
+            <Mail className="mx-auto h-12 w-12 text-emerald-400" />
+            <div className="space-y-1">
+              <p className="text-white font-semibold">Resend invitation email to:</p>
+              <p className="text-zinc-300 text-sm">{resendUser.name}</p>
+              <p className="text-zinc-500 text-xs font-mono">{resendUser.email}</p>
+            </div>
+            <div className="flex gap-3">
+              <PremiumButton className="flex-1 justify-center border-emerald-500/40 bg-gradient-to-r from-emerald-700/70 to-emerald-600/70 shadow-[0_0_22px_rgba(16,185,129,0.2)]" onClick={handleResendExecute} disabled={isResending}>
+                {isResending ? "Sending..." : "Resend"}
+              </PremiumButton>
+              <PremiumButton className="flex-1 justify-center" variant="ghost" onClick={closeModal} disabled={isResending}>Cancel</PremiumButton>
+            </div>
+          </div>
+        )}
       </PremiumModal>
 
       {/* ── Toast ─────────────────────────────────────────────────────────── */}

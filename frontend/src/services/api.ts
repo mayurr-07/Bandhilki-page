@@ -102,6 +102,7 @@ export function mapApiUser(row: Record<string, unknown>): BandhilkiUser {
         : undefined,
     scannedByName: row.scanned_by_name ? String(row.scanned_by_name) : undefined,
     scannedAt: row.scanned_at ? String(row.scanned_at) : undefined,
+    qrToken: row.qr_token ? String(row.qr_token) : null,
   };
 }
 

@@ -105,6 +105,7 @@ export function RegistrationsPage() {
   const selectByCity          = useBandhilkiStore((state) => state.selectByCity);
   const selectByKeyword       = useBandhilkiStore((state) => state.selectByKeyword);
   const resendEmail           = useBandhilkiStore((state) => state.resendEmail);
+  const sendEmail             = useBandhilkiStore((state) => state.sendEmail);
 
   // ── Local UI state ──────────────────────────────────────────────────────
   const [search,  setSearch]  = useState("");
@@ -237,6 +238,18 @@ export function RegistrationsPage() {
     }
   }, [resendUserId, isResending, resendEmail, showToast, closeModal]);
 
+  const handleSendEmail = useCallback(
+    async (user: BandhilkiUser) => {
+      try {
+        await sendEmail(user.id);
+        showToast(`Email sent to ${user.name}`);
+      } catch {
+        showToast("Failed to send email", "error");
+      }
+    },
+    [sendEmail, showToast]
+  );
+
   // ── Status-based row actions ─────────────────────────────────────────────
   const getStatusActions = useCallback(
     (user: BandhilkiUser) => {
@@ -251,7 +264,7 @@ export function RegistrationsPage() {
         case "selected":
           return [
             { label: "View",           icon: <Eye      className="h-4 w-4" />, action: () => { setActiveUserId(user.id); setModalType("view"); },       variant: "default"  as const },
-            { label: "Resend Invite",  icon: <Mail     className="h-4 w-4 text-emerald-400" />, action: () => { handleResendConfirmation(user); },     variant: "success"  as const },
+            user.qrToken ? { label: "Resend Invite",  icon: <Mail     className="h-4 w-4 text-emerald-400" />, action: () => { handleResendConfirmation(user); },     variant: "success"  as const } : { label: "Send Invite", icon: <Mail className="h-4 w-4" />, action: () => { handleSendEmail(user); }, variant: "primary" as const },
             { label: "Move to Waiting",icon: <MoveRight className="h-4 w-4" />, action: () => { moveToWaiting(user.id); showToast(`${user.name} moved to Waiting`, "warning"); }, variant: "default" as const },
           ];
         case "waiting":
@@ -263,13 +276,13 @@ export function RegistrationsPage() {
         case "present":
           return [
             { label: "View",          icon: <Eye      className="h-4 w-4" />, action: () => { setActiveUserId(user.id); setModalType("view"); }, variant: "default" as const },
-            { label: "Resend Invite", icon: <Mail     className="h-4 w-4 text-emerald-400" />, action: () => { handleResendConfirmation(user); }, variant: "success" as const },
+            user.qrToken ? { label: "Resend Invite", icon: <Mail     className="h-4 w-4 text-emerald-400" />, action: () => { handleResendConfirmation(user); }, variant: "success" as const } : { label: "Send Invite", icon: <Mail className="h-4 w-4" />, action: () => { handleSendEmail(user); }, variant: "primary" as const },
           ];
         default:
           return [];
       }
     },
-    [moveToWaiting, selectUser, showToast, handleResendConfirmation]
+    [moveToWaiting, selectUser, showToast, handleResendConfirmation, handleSendEmail]
   );
 
   const columns = useMemo<ColumnDef<BandhilkiUser>[]>(

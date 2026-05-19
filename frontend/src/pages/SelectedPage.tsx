@@ -52,6 +52,7 @@ export function SelectedPage() {
   const allUsers = useBandhilkiStore((state) => state.users);
   const moveToWaiting = useBandhilkiStore((state) => state.moveToWaiting);
   const resendEmail = useBandhilkiStore((state) => state.resendEmail);
+  const sendEmail = useBandhilkiStore((state) => state.sendEmail);
 
   const [activeUserId, setActiveUserId] = useState<string | null>(null);
   const [modalType, setModalType] = useState<ModalType>(null);
@@ -167,13 +168,13 @@ export function SelectedPage() {
         return;
       }
       try {
-        await resendEmail(user.id);
+        await sendEmail(user.id);
         showToast(`Email sent to ${user.name}`);
       } catch {
         showToast("Failed to send email", "error");
       }
     },
-    [resendEmail, showToast]
+    [sendEmail, showToast]
   );
 
   const handleResendConfirmation = useCallback((user: BandhilkiUser) => {
@@ -355,10 +356,10 @@ export function SelectedPage() {
             <div className="flex items-center gap-2">
               <ActionButton icon={<Eye className="h-4 w-4" />} tooltip="View" onClick={() => handleViewUser(user)} />
               <ActionButton icon={<QrCode className="h-4 w-4" />} tooltip="QR" onClick={() => handleGenerateQr(user)} variant="primary" disabled={user.qrGenerated} />
-              {user.emailSent ? (
+              {user.qrToken ? (
                 <ActionButton icon={<Mail className="h-4 w-4 text-emerald-400" />} tooltip="Resend Invite" onClick={() => handleResendConfirmation(user)} variant="success" />
               ) : (
-                <ActionButton icon={<Mail className="h-4 w-4" />} tooltip="Email" onClick={() => handleSendEmail(user)} variant="primary" />
+                <ActionButton icon={<Mail className="h-4 w-4" />} tooltip="Send Invite" onClick={() => handleSendEmail(user)} variant="primary" />
               )}
               <ActionButton icon={<MoveRight className="h-4 w-4" />} tooltip="Wait" onClick={() => handleMoveToWaiting(user)} />
             </div>

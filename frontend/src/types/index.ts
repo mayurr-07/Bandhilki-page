@@ -20,6 +20,7 @@ export interface BandhilkiUser {
   scannedByUserId?: string;
   scannedByName?: string;
   scannedAt?: string;
+  qrToken?: string | null;
 }
 
 export interface MetricSummary {

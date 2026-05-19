@@ -270,6 +270,7 @@ interface BandhilkiState {
   moveToWaiting: (id: string) => Promise<void>;
   deleteUser: (id: string) => Promise<void>;
   generateQr: (id: string) => Promise<void>;
+  sendEmail: (id: string) => Promise<void>;
   resendEmail: (id: string) => Promise<void>;
   markPresent: (id: string) => Promise<void>;
   setScannerState: (state: ScannerState) => void;
@@ -372,6 +373,26 @@ export const useBandhilkiStore = create<BandhilkiState>()(
           }
         } catch (err) {
           console.error("[generateQr] API error:", err);
+        }
+      },
+
+      // ─── sendEmail ────────────────────────────────────────────────────────
+      sendEmail: async (id) => {
+        set((state) => ({
+          users: state.users.map((u) =>
+            u.id === id ? { ...u, emailSent: true } : u
+          ),
+        }));
+        try {
+          const res = await apiFetch<Record<string, unknown>>(`/users/${id}/send-email`, { method: "POST" });
+          if (res.data) {
+            set((state) => ({
+              users: state.users.map((u) => (u.id === id ? mapApiUser(res.data as Record<string, unknown>) : u)),
+            }));
+          }
+        } catch (err) {
+          console.error("[sendEmail] API error:", err);
+          throw err;
         }
       },
 

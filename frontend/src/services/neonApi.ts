@@ -40,6 +40,7 @@ export async function fetchRegistrations(): Promise<NeonApiResponse> {
         scannedByUserId: item.scanned_by_user_id,
         scannedByName: item.scanned_by_name,
         scannedAt: item.scanned_at,
+        qrToken: item.qr_token ?? item.qrToken ?? null,
       }))
       .filter((user) => user.id && user.name);
 

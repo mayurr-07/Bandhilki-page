@@ -196,19 +196,33 @@ export function ScannerPage() {
       return;
     }
 
+    isStoppingRef.current = true;
+    console.log("[SCANNER] stopScanner called");
+
+    // 1. Stop ZXing decode controls
     if (controlsRef.current) {
-      isStoppingRef.current = true;
-      console.log("[SCANNER] stopScanner called");
       try {
         controlsRef.current.stop();
-        console.log("[SCANNER] Active stream stopped.");
+        console.log("[SCANNER] Active decode controls stopped.");
       } catch (e) {
-        console.warn("[SCANNER] stop failed:", e);
-      } finally {
-        controlsRef.current = null;
-        isStoppingRef.current = false;
+        console.warn("[SCANNER] controls.stop() failed:", e);
       }
+      controlsRef.current = null;
     }
+
+    // 2. Release camera hardware — stop all MediaStream tracks
+    const video = videoRef.current;
+    if (video?.srcObject) {
+      const stream = video.srcObject as MediaStream;
+      stream.getTracks().forEach((track) => {
+        track.stop();
+        console.log("[SCANNER] Track stopped:", track.kind, track.label);
+      });
+      video.srcObject = null;
+      console.log("[SCANNER] srcObject cleared, camera hardware released.");
+    }
+
+    isStoppingRef.current = false;
   }, []);
 
   const startScanner = useCallback(async () => {
@@ -462,12 +476,7 @@ export function ScannerPage() {
 
     return () => {
       isMountedRef.current = false;
-      // We only stop if we are actually unmounting for real (not StrictMode dev double-fire)
-      // but in production, we always stop. In dev, hasMountedRef.current = false
-      // would allow re-init, but we want to prevent rapid stop/start.
-
-      // Let's keep it simple: always stop on unmount, but the locks in start/stop
-      // will prevent the race condition.
+      hasMountedRef.current = false; // Allow re-initialization on next mount
       console.log("[SCANNER] Unmount Cleanup running");
       void stopScanner();
       if (resetTimerRef.current) window.clearTimeout(resetTimerRef.current);

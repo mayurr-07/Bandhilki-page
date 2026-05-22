@@ -4,6 +4,7 @@ import {
   AlertTriangle,
   Camera,
   CheckCircle2,
+  ChevronLeft,
   Clock3,
   Download,
   RefreshCcw,
@@ -11,6 +12,7 @@ import {
   ShieldAlert,
 } from "lucide-react";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   AnalyticsCard,
   PremiumButton,
@@ -113,6 +115,20 @@ export function ScannerPage() {
   const duplicateScanCooldown = useBandhilkiStore((s) => s.settings.scanner.duplicateScanCooldown);
   const { admin } = useAuthStore();
   if (!admin) return null; // Guard for safety, though RequireAuth should handle this
+
+  const navigate = useNavigate();
+  const handleBack = () => {
+    // Scanner staff → their profile page (no browser history nav)
+    if ((admin as { role?: string })?.role === "scanner") {
+      navigate("/profile");
+      return;
+    }
+    if (window.history.length > 1) {
+      navigate(-1);
+    } else {
+      navigate("/dashboard");
+    }
+  };
 
   const cooldownRef = useRef(duplicateScanCooldown);
   cooldownRef.current = duplicateScanCooldown;
@@ -532,8 +548,17 @@ export function ScannerPage() {
 
       {/* Mobile Overlays (Safe Z-Index) */}
       <div className="absolute inset-0 pointer-events-none z-10 flex flex-col justify-between p-4">
-        {/* Top bar: Status & Restart */}
+        {/* Top bar: Back | Status & Restart */}
         <div className="flex items-center justify-between pointer-events-auto">
+          {/* Back button — top-left, glass style */}
+          <button
+            onClick={handleBack}
+            className="flex items-center gap-1.5 rounded-full border border-white/15 bg-black/50 px-3 py-2 text-[11px] font-semibold text-white backdrop-blur-md transition-all active:scale-95 hover:shadow-[0_0_12px_rgba(255,255,255,0.15)]"
+          >
+            <ChevronLeft className="h-4 w-4" />
+            Back
+          </button>
+
           <div className="inline-flex items-center gap-2 rounded-full border border-rose-500/25 bg-black/60 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-rose-100 backdrop-blur-md">
             <span className="relative flex h-2 w-2">
               <span className={cn("absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75", cameraStatus === "live" && "animate-ping")} />
@@ -608,6 +633,15 @@ export function ScannerPage() {
               <CameraStream videoRef={videoRef} id={SCANNER_ELEMENT_ID} />
 
               <div className="pointer-events-none absolute inset-8 sm:inset-10 rounded-[28px] border border-dashed border-white/20 z-20" />
+
+              {/* Back button — top-left inside scanner card */}
+              <button
+                onClick={handleBack}
+                className="absolute left-6 top-6 z-30 flex items-center gap-1.5 rounded-full border border-white/15 bg-black/50 px-4 py-2 text-[11px] font-semibold text-white backdrop-blur-xl transition-all hover:bg-black/70 hover:shadow-[0_0_16px_rgba(255,255,255,0.12)] active:scale-95"
+              >
+                <ChevronLeft className="h-4 w-4" />
+                Back
+              </button>
 
               <div className="absolute right-6 top-6 z-30 flex flex-col items-end gap-2">
                 <div className="inline-flex items-center gap-2 rounded-full border border-rose-500/25 bg-black/60 px-4 py-2 text-[10px] font-bold uppercase tracking-[0.2em] text-rose-100 backdrop-blur-xl">

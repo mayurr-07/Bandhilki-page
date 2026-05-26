@@ -7,8 +7,6 @@ import {
   Lock,
   Mail,
   MoveRight,
-  QrCode,
-  Search,
   Trash2,
   UserCheck,
   UsersRound,
@@ -109,8 +107,9 @@ export function RegistrationsPage() {
 
   // ── Local UI state ──────────────────────────────────────────────────────
   const [search,  setSearch]  = useState("");
-  const [city,    setCity]    = useState("all");
+  const [city,    setCity]    = useState<string>("all");
   const [status,  setStatus]  = useState<"all" | UserStatus>("all");
+  const [gender,  setGender]  = useState<string>("all");
   const [modalType, setModalType] = useState<ActionModalType>(null);
 
   // FIX #2 – ID-only reference for the detail modal
@@ -163,12 +162,13 @@ export function RegistrationsPage() {
   const filtered = useMemo(() => {
     const q = search.toLowerCase();
     return users.filter((u) => {
-      const matchesQuery  = [u.name, u.mobile, u.email, u.city, u.organization].join(" ").toLowerCase().includes(q);
+      const matchesQuery  = [u.name, u.mobile, u.email, u.city, u.organization, u.state, u.pincode, u.tshirtSize, u.timePreference].join(" ").toLowerCase().includes(q);
       const matchesCity   = city   === "all" || u.city   === city;
       const matchesStatus = status === "all" || u.status === status;
-      return matchesQuery && matchesCity && matchesStatus;
+      const matchesGender = gender === "all" || (u.gender && u.gender.toLowerCase() === gender.toLowerCase());
+      return matchesQuery && matchesCity && matchesStatus && matchesGender;
     });
-  }, [city, search, status, users]);
+  }, [city, search, status, gender, users]);
 
   const metrics = useMemo(() => {
     const counts = users.reduce(
@@ -266,6 +266,7 @@ export function RegistrationsPage() {
             { label: "View",           icon: <Eye      className="h-4 w-4" />, action: () => { setActiveUserId(user.id); setModalType("view"); },       variant: "default"  as const },
             user.qrToken ? { label: "Resend Invite",  icon: <Mail     className="h-4 w-4 text-emerald-400" />, action: () => { handleResendConfirmation(user); },     variant: "success"  as const } : { label: "Send Invite", icon: <Mail className="h-4 w-4" />, action: () => { handleSendEmail(user); }, variant: "primary" as const },
             { label: "Move to Waiting",icon: <MoveRight className="h-4 w-4" />, action: () => { moveToWaiting(user.id); showToast(`${user.name} moved to Waiting`, "warning"); }, variant: "default" as const },
+            { label: "Delete",         icon: <Trash2   className="h-4 w-4" />, action: () => { setUserToDeleteId(user.id); setModalType("delete-confirm"); }, variant: "danger"  as const },
           ];
         case "waiting":
           return [
@@ -401,76 +402,47 @@ export function RegistrationsPage() {
           <MetricCard title="Present"        value={String(metrics.present)}      change={`${metrics.present} confirmed`}        icon={<Lock         className="h-6 w-6" />} tone="violet" />
         </section>
 
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_280px] 2xl:grid-cols-[minmax(0,1fr)_300px] 2xl:gap-8 items-start">
-          {/* Left: Table Container */}
-          <AnalyticsCard 
-            title="All Registrations" 
-            subtitle="Operational view of the attendee pipeline."
-            action={<SyncBadge isLoading={isSyncing} error={syncError} />}
-          >
-            <TableToolbar
-              left={
-                <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:gap-4 lg:flex-1">
-                  <SearchBar placeholder="Search name, mobile, email..." value={search} onChange={(e) => setSearch(e.target.value)} className="w-full lg:max-w-xs" />
-                  <div className="flex items-center gap-3 w-full lg:w-auto">
-                    <select value={city} onChange={(e) => { setCity(e.target.value); setCityValidationErr(false); }} className="h-11 flex-1 rounded-2xl border border-white/10 bg-white/[0.03] px-3 text-sm text-white outline-none sm:px-4 lg:w-44 lg:flex-none">
-                      <option value="all">All Cities</option>
-                      {cityOptions.map((c) => <option key={c} value={c}>{c}</option>)}
-                    </select>
-                    <select value={status} onChange={(e) => setStatus(e.target.value as "all" | UserStatus)} className="h-11 flex-1 rounded-2xl border border-white/10 bg-white/[0.03] px-3 text-sm text-white outline-none sm:px-4 lg:w-44 lg:flex-none">
-                      <option value="all">All Status</option>
-                      <option value="registration">Registration</option>
-                      <option value="selected">Selected</option>
-                      <option value="waiting">Waiting</option>
-                      <option value="present">Present</option>
-                    </select>
-                  </div>
+        {/* Left: Table Container */}
+        <AnalyticsCard 
+          title="All Registrations" 
+          subtitle="Operational view of the attendee pipeline."
+          action={<SyncBadge isLoading={isSyncing} error={syncError} />}
+        >
+          <TableToolbar
+            left={
+              <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:gap-4 lg:flex-1">
+                <SearchBar placeholder="Search name, mobile, email..." value={search} onChange={(e) => setSearch(e.target.value)} className="w-full lg:max-w-xs" />
+                <div className="flex flex-wrap items-center gap-3 w-full lg:w-auto">
+                  <select value={city} onChange={(e) => { setCity(e.target.value); setCityValidationErr(false); }} className="h-11 flex-1 rounded-2xl border border-white/10 bg-white/[0.03] px-3 text-sm text-white outline-none sm:px-4 lg:w-36 lg:flex-none">
+                    <option value="all">All Cities</option>
+                    {cityOptions.map((c) => <option key={c} value={c}>{c}</option>)}
+                  </select>
+                  <select value={gender} onChange={(e) => setGender(e.target.value)} className="h-11 flex-1 rounded-2xl border border-white/10 bg-white/[0.03] px-3 text-sm text-white outline-none sm:px-4 lg:w-32 lg:flex-none">
+                    <option value="all">All Genders</option>
+                    <option value="male">Male</option>
+                    <option value="female">Female</option>
+                    <option value="other">Other</option>
+                  </select>
+                  <select value={status} onChange={(e) => setStatus(e.target.value as "all" | UserStatus)} className="h-11 flex-1 rounded-2xl border border-white/10 bg-white/[0.03] px-3 text-sm text-white outline-none sm:px-4 lg:w-36 lg:flex-none">
+                    <option value="all">All Status</option>
+                    <option value="registration">Registration</option>
+                    <option value="selected">Selected</option>
+                    <option value="waiting">Waiting</option>
+                    <option value="present">Present</option>
+                  </select>
                 </div>
-              }
-              right={
-                <div className="flex flex-wrap gap-2 sm:gap-3">
-                  <PremiumButton variant="primary" size="sm" onClick={() => openModal("random")}>Random</PremiumButton>
-                  <PremiumButton variant="secondary" size="sm" onClick={() => openModal("city")}>By City</PremiumButton>
-                </div>
-              }
-            />
-            <DataTable data={filtered} columns={columns} />
-          </AnalyticsCard>
-
-          {/* Right: Sidebar Rail */}
-          <div className="flex flex-col gap-4">
-            <div className="hidden lg:contents">
-              <div className="sticky top-0 space-y-4">
-                <AnalyticsCard title="Bulk Actions" subtitle="Fast-track selection" compact>
-                  <div className="space-y-3">
-                    <PremiumButton className="w-full justify-center" onClick={() => openModal("random")} size="sm">
-                      <QrCode className="h-3.5 w-3.5" /> Select Random
-                    </PremiumButton>
-                    <PremiumButton className="w-full justify-center" variant="secondary" onClick={() => openModal("city")} size="sm">
-                      <UsersRound className="h-3.5 w-3.5" /> Select By City
-                    </PremiumButton>
-                    <PremiumButton className="w-full justify-center" variant="outline" onClick={() => openModal("keyword")} size="sm">
-                      <Search className="h-3.5 w-3.5" /> By Keyword
-                    </PremiumButton>
-                  </div>
-                </AnalyticsCard>
               </div>
-            </div>
-            {/* Mobile Sidebar */}
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:hidden">
-              <AnalyticsCard title="Bulk Actions" subtitle="Fast-track selection" compact>
-                <div className="grid grid-cols-1 gap-3">
-                  <PremiumButton className="w-full justify-center" onClick={() => openModal("random")} size="sm">
-                    <QrCode className="h-3.5 w-3.5" /> Random
-                  </PremiumButton>
-                  <PremiumButton className="w-full justify-center" variant="secondary" onClick={() => openModal("city")} size="sm">
-                    <UsersRound className="h-3.5 w-3.5" /> City
-                  </PremiumButton>
-                </div>
-              </AnalyticsCard>
-            </div>
-          </div>
-        </div>
+            }
+            right={
+              <div className="flex flex-wrap gap-2 sm:gap-3">
+                <PremiumButton variant="primary" size="sm" onClick={() => openModal("random")}>Random</PremiumButton>
+                <PremiumButton variant="secondary" size="sm" onClick={() => openModal("city")}>By City</PremiumButton>
+                <PremiumButton variant="outline" size="sm" onClick={() => openModal("keyword")}>By Keyword</PremiumButton>
+              </div>
+            }
+          />
+          <DataTable data={filtered} columns={columns} />
+        </AnalyticsCard>
 
 
       </div>
@@ -496,19 +468,40 @@ export function RegistrationsPage() {
               <div className="ml-auto"><StatusBadge status={activeUser.status} /></div>
             </div>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              <DetailField label="Mobile Number"    value={activeUser.mobile} />
-              <DetailField label="Email"            value={activeUser.email} />
-              <DetailField label="Address"          value={activeUser.address ?? "Not Available"} />
-              <DetailField label="City"             value={activeUser.city} />
-              <DetailField label="Organization"     value={activeUser.organization ?? "Not Available"} />
-              <DetailField label="Gender"           value={activeUser.gender ?? "Not Available"} />
-              <DetailField label="Registration Date" value={activeUser.registeredAt} />
-              <DetailField label="QR Generated"    value={activeUser.qrGenerated ? "Yes" : "No"} />
-              <DetailField label="Email Sent"       value={activeUser.emailSent ? "Yes" : "No"} />
+              <div className="col-span-full pt-2 first:pt-0">
+                <h4 className="text-xs font-bold tracking-[0.2em] uppercase text-rose-400 border-b border-white/10 pb-2 mb-2">Personal Information</h4>
+              </div>
+              <DetailField label="Full Name"        value={activeUser.name || "— Not Provided"} />
+              <DetailField label="Gender"           value={activeUser.gender || "— Not Provided"} />
+              <DetailField label="Age"              value={activeUser.age ? String(activeUser.age) : "— Not Provided"} />
+              <DetailField label="Mobile Number"    value={activeUser.mobile || "— Not Provided"} />
+              <DetailField label="Email"            value={activeUser.email || "— Not Provided"} />
+              <DetailField label="Organization"     value={activeUser.organization || "— Not Provided"} />
+
+              <div className="col-span-full pt-4">
+                <h4 className="text-xs font-bold tracking-[0.2em] uppercase text-rose-400 border-b border-white/10 pb-2 mb-2">Location Information</h4>
+              </div>
+              <DetailField label="Address"          value={activeUser.address || "— Not Provided"} />
+              <DetailField label="City"             value={activeUser.city || "— Not Provided"} />
+              <DetailField label="State"            value={activeUser.state || "— Not Provided"} />
+              <DetailField label="Pincode"          value={activeUser.pincode || "— Not Provided"} />
+
+              <div className="col-span-full pt-4">
+                <h4 className="text-xs font-bold tracking-[0.2em] uppercase text-rose-400 border-b border-white/10 pb-2 mb-2">Event Information</h4>
+              </div>
+              <DetailField label="Time Preference"  value={activeUser.timePreference || "— Not Provided"} />
+              <DetailField label="T-shirt Size"     value={activeUser.tshirtSize || "— Not Provided"} />
+
+              <div className="col-span-full pt-4">
+                <h4 className="text-xs font-bold tracking-[0.2em] uppercase text-rose-400 border-b border-white/10 pb-2 mb-2">System Information</h4>
+              </div>
               <DetailField label="Attendance"       value={activeUser.status === "present" ? "Present" : activeUser.status === "selected" ? "Selected" : "Pending"} />
-              <DetailField label="Scan Time"        value={activeUser.scanTime ?? "—"} />
-              <DetailField label="Scanned By"       value={activeUser.scannedByName ?? "—"} />
-              <DetailField label="Scanned At"       value={activeUser.scannedAt ? new Date(activeUser.scannedAt).toLocaleString() : "—"} />
+              <DetailField label="Email Sent"       value={activeUser.emailSent ? "Yes" : "No"} />
+              <DetailField label="QR Generated"    value={activeUser.qrGenerated ? "Yes" : "No"} />
+              <DetailField label="Registration Date" value={activeUser.registeredAt || "— Not Provided"} />
+              <DetailField label="Scan Time"        value={activeUser.scanTime || "— Not Provided"} />
+              <DetailField label="Scanned By"       value={activeUser.scannedByName || "— Not Provided"} />
+              <DetailField label="Scanned At"       value={activeUser.scannedAt ? new Date(activeUser.scannedAt).toLocaleString() : "— Not Provided"} />
             </div>
             <div className="flex justify-end gap-3 pt-2">
               {(activeUser.status === "registration" || activeUser.status === "waiting") ? (
@@ -650,8 +643,8 @@ export function RegistrationsPage() {
       <PremiumModal
         isOpen={modalType === "delete-confirm" && Boolean(userToDelete)}
         onClose={() => { setUserToDeleteId(null); setModalType(null); }}
-        title="Delete Registration"
-        subtitle="This action is permanent and cannot be undone."
+        title="Remove Attendee"
+        subtitle="This action cannot be undone."
         size="sm"
       >
         {userToDelete ? (
@@ -660,11 +653,13 @@ export function RegistrationsPage() {
               <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-rose-400/30 bg-black/30 text-rose-200">
                 <AlertTriangle className="h-6 w-6" />
               </div>
-              <p className="text-lg font-semibold text-white">
-                Are you sure you want to permanently remove {userToDelete.name}?
-              </p>
-              <p className="mt-2 text-sm text-zinc-400">
-                {userToDelete.email} · {userToDelete.city}
+              <p className="text-lg font-semibold text-white">Remove attendee?</p>
+              <p className="mt-2 text-sm text-zinc-400 whitespace-pre-line">
+                {userToDelete.status === "selected"
+                  ? "This attendee will lose selected access and their QR pass will immediately stop working.\n\nHistorical records will remain preserved."
+                  : userToDelete.status === "waiting"
+                  ? "This attendee will be removed from the waiting list.\n\nHistorical records will remain preserved."
+                  : "This attendee will be removed from active registrations.\n\nHistorical records will remain preserved."}
               </p>
             </div>
             <div className="flex gap-3">

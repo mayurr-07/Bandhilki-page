@@ -21,7 +21,7 @@ export const selectUser = async (req: Request, res: Response) => {
     const result = await db.query(
       `UPDATE users
        SET status = 'selected', qr_generated = true
-       WHERE id = $1
+       WHERE id = $1 AND deleted_at IS NULL
        RETURNING *`,
       [id]
     );
@@ -40,7 +40,7 @@ export const waitingUser = async (req: Request, res: Response) => {
     const result = await db.query(
       `UPDATE users
        SET status = 'waiting'
-       WHERE id = $1
+       WHERE id = $1 AND deleted_at IS NULL
        RETURNING *`,
       [id]
     );
@@ -63,7 +63,7 @@ export const presentUser = async (req: Request, res: Response) => {
            scanned_by_user_id = $2,
            scanned_by_name = $3,
            scanned_at = NOW()
-       WHERE id = $1
+       WHERE id = $1 AND deleted_at IS NULL
        RETURNING *`,
       [id, req.admin?.sub, req.admin?.name]
     );
@@ -79,26 +79,40 @@ export const presentUser = async (req: Request, res: Response) => {
 export const deleteUser = async (req: Request, res: Response) => {
   const { id } = req.params;
   try {
-    // Guard: only allow deleting registration or waiting users
     const check = await db.query(
-      `SELECT status FROM users WHERE id = $1`,
+      `SELECT id, status FROM users WHERE id = $1 AND deleted_at IS NULL`,
       [id]
     );
     if (check.rowCount === 0) return fail(res, 404, "User not found");
 
-    const status = check.rows[0].status as string;
-    if (status === "selected" || status === "present") {
-      return fail(
-        res,
-        403,
-        `Cannot delete a user with status '${status}'. Only 'registration' or 'waiting' users can be deleted.`
-      );
+    const status = check.rows[0].status;
+    if (status === "present") {
+      return fail(res, 403, "Present attendees cannot be removed.");
     }
 
-    await db.query(`DELETE FROM users WHERE id = $1`, [id]);
+    await db.query(`UPDATE users SET deleted_at = NOW() WHERE id = $1`, [id]);
     ok(res, undefined, "User deleted successfully");
   } catch (error) {
     console.error("deleteUser error:", error);
+    fail(res, 500, error instanceof Error ? error.message : "Unknown error");
+  }
+};
+
+// ─── POST /api/users/:id/restore ─────────────────────────────────────────────
+export const restoreUser = async (req: Request, res: Response) => {
+  const { id } = req.params;
+  try {
+    const result = await db.query(
+      `UPDATE users
+       SET deleted_at = NULL
+       WHERE id = $1
+       RETURNING *`,
+      [id]
+    );
+    if (result.rowCount === 0) return fail(res, 404, "User not found");
+    ok(res, result.rows[0], "User restored successfully");
+  } catch (error) {
+    console.error("restoreUser error:", error);
     fail(res, 500, error instanceof Error ? error.message : "Unknown error");
   }
 };
@@ -121,7 +135,7 @@ export const generateQrWithImage = async (req: Request, res: Response) => {
   const { id } = req.params;
   try {
     const existing = await db.query(
-      `SELECT id, qr_token FROM users WHERE id = $1`,
+      `SELECT id, qr_token FROM users WHERE id = $1 AND deleted_at IS NULL`,
       [id]
     );
     if (existing.rowCount === 0) return fail(res, 404, "User not found");
@@ -151,7 +165,7 @@ export const generateQrWithImage = async (req: Request, res: Response) => {
     });
 
     const result = await db.query(
-      `SELECT * FROM users WHERE id = $1`,
+      `SELECT * FROM users WHERE id = $1 AND deleted_at IS NULL`,
       [id]
     );
 
@@ -181,7 +195,7 @@ export const sendEmail = async (req: Request, res: Response) => {
 
   try {
     // 1. Fetch full user record
-    const check = await db.query(`SELECT * FROM users WHERE id = $1`, [id]);
+    const check = await db.query('SELECT * FROM users WHERE id = $1 AND deleted_at IS NULL', [id]);
     if (check.rowCount === 0) return fail(res, 404, "User not found");
 
     const user = check.rows[0] as {
@@ -245,7 +259,7 @@ export const resendEmail = async (req: Request, res: Response) => {
 
   try {
     // 1. Fetch full user record
-    const check = await db.query(`SELECT * FROM users WHERE id = $1`, [id]);
+    const check = await db.query('SELECT * FROM users WHERE id = $1 AND deleted_at IS NULL', [id]);
     if (check.rowCount === 0) return fail(res, 404, "User not found");
 
     const user = check.rows[0] as {

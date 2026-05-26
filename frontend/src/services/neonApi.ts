@@ -41,6 +41,14 @@ export async function fetchRegistrations(): Promise<NeonApiResponse> {
         scannedByName: item.scanned_by_name,
         scannedAt: item.scanned_at,
         qrToken: item.qr_token ?? item.qrToken ?? null,
+        // Extended attendee profile fields
+        age: item.age != null ? Number(item.age) : undefined,
+        state: item.state ? String(item.state) : undefined,
+        pincode: item.pincode ? String(item.pincode) : undefined,
+        timePreference: item.time_preference != null ? String(item.time_preference) : (item.timePreference != null ? String(item.timePreference) : undefined),
+        tshirtSize: item.tshirt_size != null ? String(item.tshirt_size) : (item.tshirtSize != null ? String(item.tshirtSize) : undefined),
+        importSource: item.import_source ? String(item.import_source) : undefined,
+        importedAt: item.imported_at ? String(item.imported_at) : undefined,
       }))
       .filter((user) => user.id && user.name);
 

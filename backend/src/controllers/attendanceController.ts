@@ -10,7 +10,7 @@ export const exportAttendancePdf = async (req: Request, res: Response): Promise<
     const result = await db.query(
       `SELECT id, name, email, mobile, city, gender, status, scan_time, scanned_by_name, scanned_at, qr_token 
        FROM users 
-       WHERE status = 'present' 
+       WHERE status = 'present' AND deleted_at IS NULL
        ORDER BY scanned_at DESC`
     );
     const users = result.rows;
@@ -144,9 +144,9 @@ export const exportAttendanceExcel = async (req: Request, res: Response): Promis
   try {
     // 1. Fetch only present users
     const result = await db.query(
-      `SELECT id, name, email, mobile, city, gender, status, scan_time, scanned_by_name, scanned_at, qr_token 
+      `SELECT id, name, email, mobile, city, gender, age, state, pincode, time_preference, tshirt_size, status, scan_time, scanned_by_name, scanned_at, qr_token 
        FROM users 
-       WHERE status = 'present' 
+       WHERE status = 'present' AND deleted_at IS NULL
        ORDER BY scanned_at DESC`
     );
     const users = result.rows;
@@ -169,11 +169,16 @@ export const exportAttendanceExcel = async (req: Request, res: Response): Promis
       { header: "Name", key: "name", width: 25 },
       { header: "Email", key: "email", width: 30 },
       { header: "Phone", key: "phone", width: 15 },
-      { header: "Gender", key: "gender", width: 12 },
       { header: "City", key: "city", width: 15 },
+      { header: "Gender", key: "gender", width: 12 },
+      { header: "Age", key: "age", width: 10 },
+      { header: "State", key: "state", width: 15 },
+      { header: "Pincode", key: "pincode", width: 12 },
+      { header: "Time Preference", key: "timePreference", width: 20 },
+      { header: "T-shirt Size", key: "tshirtSize", width: 15 },
+      { header: "Registration Status", key: "status", width: 20 },
       { header: "Check-in Time", key: "checkInTime", width: 25 },
       { header: "Scanner Name", key: "scannerName", width: 20 },
-      { header: "Registration Status", key: "status", width: 20 },
       { header: "QR Token", key: "qrToken", width: 40 },
       { header: "Registration ID", key: "id", width: 40 }
     ];
@@ -201,18 +206,23 @@ export const exportAttendanceExcel = async (req: Request, res: Response): Promis
 
     // Populate rows
     for (const u of users) {
-      const checkinTimeFormatted = u.scanned_at ? new Date(u.scanned_at).toLocaleString() : "—";
+      const checkinTime = u.scanned_at ? new Date(u.scanned_at).toLocaleString() : "—";
       worksheet.addRow({
-        name: u.name || "—",
-        email: u.email || "—",
-        phone: u.mobile || "—",
-        gender: u.gender || "—",
-        city: u.city || "—",
-        checkInTime: checkinTimeFormatted,
-        scannerName: u.scanned_by_name || "—",
-        status: u.status || "present",
-        qrToken: u.qr_token || "—",
-        id: u.id || "—"
+        name: u.name || "",
+        email: u.email || "",
+        phone: u.mobile || "",
+        city: u.city || "",
+        gender: u.gender || "",
+        age: u.age || "",
+        state: u.state || "",
+        pincode: u.pincode || "",
+        timePreference: u.time_preference || "",
+        tshirtSize: u.tshirt_size || "",
+        status: u.status || "",
+        checkInTime: checkinTime,
+        scannerName: u.scanned_by_name || "",
+        qrToken: u.qr_token || "",
+        id: u.id || ""
       });
     }
 

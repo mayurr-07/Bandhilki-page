@@ -399,7 +399,7 @@ export function AnalyticsCard({
   className,
   compact = false,
 }: {
-  title: string;
+  title: ReactNode;
   subtitle?: string;
   action?: ReactNode;
   children: ReactNode;
@@ -434,53 +434,167 @@ export function AnalyticsCard({
 }
 
 export function LineChart({ data }: { data: LinePoint[] }) {
+  const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
+
   const points = useMemo(() => {
-    if (data.length === 0) return "";
+    if (!data || data.length === 0) return [];
     const max = Math.max(...data.map((item) => item.value));
     const min = Math.min(...data.map((item) => item.value));
     const range = max - min || 1;
 
-    return data
-      .map((item, index) => {
-        const x = (index / (data.length - 1 || 1)) * 100;
-        const y = 42 - ((item.value - min) / range) * 30;
-        return `${x},${y}`;
-      })
-      .join(" ");
+    return data.map((item, index) => {
+      const x = (index / (data.length - 1 || 1)) * 100;
+      const y = 42 - ((item.value - min) / range) * 30;
+      return { x, y, label: item.label, value: item.value };
+    });
   }, [data]);
+
+  const bezierPath = useMemo(() => {
+    if (points.length === 0) return "";
+    let path = `M ${points[0].x} ${points[0].y}`;
+    for (let i = 0; i < points.length - 1; i++) {
+      const p0 = points[i];
+      const p1 = points[i + 1];
+      const cpX1 = p0.x + (p1.x - p0.x) / 3;
+      const cpY1 = p0.y;
+      const cpX2 = p1.x - (p1.x - p0.x) / 3;
+      const cpY2 = p1.y;
+      path += ` C ${cpX1} ${cpY1}, ${cpX2} ${cpY2}, ${p1.x} ${p1.y}`;
+    }
+    return path;
+  }, [points]);
+
+  const fillPath = useMemo(() => {
+    if (points.length === 0) return "";
+    return `${bezierPath} L ${points[points.length - 1].x} 50 L ${points[0].x} 50 Z`;
+  }, [points, bezierPath]);
+
+  const activePoint = hoveredIndex !== null ? points[hoveredIndex] : null;
+
+  // Viewport Boundary Protection & Auto-Flip
+  const tooltipTransform = useMemo(() => {
+    if (!activePoint) return "";
+    if (activePoint.x < 25) return "translateX(10px) translateY(-110%)"; // Shift right
+    if (activePoint.x > 75) return "translateX(-110%) translateY(-110%)"; // Shift left
+    return "translateX(-50%) translateY(-110%)"; // Center
+  }, [activePoint]);
 
   return (
     <div className="space-y-4">
       <div className="relative h-44 rounded-2xl border border-white/6 bg-black/20 p-4">
-        <svg viewBox="0 0 100 50" className="h-full w-full overflow-visible">
+        <svg viewBox="0 0 100 50" className="h-full w-full overflow-visible select-none">
           <defs>
             <linearGradient id="lineGlow" x1="0%" x2="100%" y1="0%" y2="0%">
-              <stop offset="0%" stopColor="#fb7185" />
+              <stop offset="0%" stopColor="#f43f5e" />
+              <stop offset="50%" stopColor="#ec4899" />
               <stop offset="100%" stopColor="#d946ef" />
             </linearGradient>
             <linearGradient id="lineFill" x1="0%" x2="0%" y1="0%" y2="100%">
-              <stop offset="0%" stopColor="rgba(244,63,94,0.35)" />
-              <stop offset="100%" stopColor="rgba(244,63,94,0.02)" />
+              <stop offset="0%" stopColor="rgba(244,63,94,0.18)" />
+              <stop offset="100%" stopColor="rgba(244,63,94,0.00)" />
             </linearGradient>
           </defs>
+
+          {/* Horizontal grid lines */}
           {[10, 20, 30, 40].map((y) => (
-            <line key={y} x1="0" x2="100" y1={y} y2={y} stroke="rgba(255,255,255,0.06)" strokeDasharray="1 4" />
+            <line key={y} x1="0" x2="100" y1={y} y2={y} stroke="rgba(255,255,255,0.03)" strokeDasharray="2 4" strokeWidth="0.5" />
           ))}
-          <polyline fill="none" stroke="url(#lineGlow)" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" points={points} />
-          <polygon fill="url(#lineFill)" points={`0,50 ${points} 100,50`} />
-          {data.map((item, index) => {
-            const max = Math.max(...data.map((value) => value.value));
-            const min = Math.min(...data.map((value) => value.value));
-            const range = max - min || 1;
-            const x = (index / (data.length - 1 || 1)) * 100;
-            const y = 42 - ((item.value - min) / range) * 30;
-            return <circle key={item.label} cx={x} cy={y} r="1.6" fill="#fb7185" />;
+
+          {/* Hover reference line */}
+          {activePoint && (
+            <line
+              x1={activePoint.x}
+              y1={0}
+              x2={activePoint.x}
+              y2={50}
+              stroke="rgba(255,255,255,0.1)"
+              strokeDasharray="2 2"
+              strokeWidth="0.8"
+            />
+          )}
+
+          {/* Smooth bezier area fill */}
+          {fillPath && <path d={fillPath} fill="url(#lineFill)" />}
+
+          {/* Smooth bezier line */}
+          {bezierPath && (
+            <path
+              d={bezierPath}
+              fill="none"
+              stroke="url(#lineGlow)"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          )}
+
+          {/* Glow circle highlights */}
+          {points.map((p, idx) => (
+            <circle
+              key={idx}
+              cx={p.x}
+              cy={p.y}
+              r="1.2"
+              fill={idx === hoveredIndex ? "#f43f5e" : "rgba(255, 255, 255, 0.25)"}
+              className="transition-colors duration-200"
+            />
+          ))}
+
+          {/* Active point focal ring */}
+          {activePoint && (
+            <>
+              <circle cx={activePoint.x} cy={activePoint.y} r="3" fill="#f43f5e" />
+              <circle cx={activePoint.x} cy={activePoint.y} r="6" fill="none" stroke="#f43f5e" strokeWidth="1" strokeOpacity="0.4" />
+            </>
+          )}
+
+          {/* Interactive hover zones */}
+          {points.map((_, index) => {
+            const x = (index / (points.length - 1 || 1)) * 100;
+            const width = 100 / (points.length - 1 || 1);
+            const startX = x - width / 2;
+            return (
+              <rect
+                key={index}
+                x={`${Math.max(0, startX)}%`}
+                y="0"
+                width={`${width}%`}
+                height="100%"
+                fill="transparent"
+                className="cursor-pointer"
+                onMouseEnter={() => setHoveredIndex(index)}
+                onMouseLeave={() => setHoveredIndex(null)}
+              />
+            );
           })}
         </svg>
+
+        {/* Dynamic Tooltip */}
+        {activePoint && (
+          <div
+            className="absolute z-30 pointer-events-none rounded-xl border border-white/8 bg-black/85 p-3 text-left shadow-[0_12px_40px_rgba(0,0,0,0.5)] backdrop-blur-md transition-all duration-150 ease-out"
+            style={{
+              left: `${activePoint.x}%`,
+              top: `${(activePoint.y / 50) * 100}%`,
+              transform: tooltipTransform,
+            }}
+          >
+            <p className="text-[9px] font-bold uppercase tracking-wider text-zinc-500">{activePoint.label}</p>
+            <p className="mt-0.5 text-xs font-semibold text-white">{activePoint.value.toLocaleString()} registrations</p>
+          </div>
+        )}
       </div>
-      <div className="grid grid-cols-7 gap-2 text-center text-[11px] text-zinc-500">
-        {data.map((item) => (
-          <div key={item.label}>{item.label}</div>
+
+      {/* X-Axis Labels (perfect absolute alignment) */}
+      <div className="relative mt-2 h-5 w-full">
+        {points.map((p) => (
+          <span
+            key={p.label}
+            className="absolute -translate-x-1/2 text-[10px] font-semibold tracking-wider text-zinc-500 hover:text-zinc-300 transition-colors duration-200 cursor-default"
+            style={{ left: `${p.x}%` }}
+          >
+            {p.label}
+          </span>
         ))}
       </div>
     </div>
@@ -488,50 +602,133 @@ export function LineChart({ data }: { data: LinePoint[] }) {
 }
 
 export function DonutChart({ data }: { data: PieSlice[] }) {
-  const total = data.reduce((sum, item) => sum + item.value, 0) || 1;
-  const circumference = 2 * Math.PI * 42;
-  let offset = 0;
+  const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
+
+  const total = useMemo(() => data.reduce((sum, item) => sum + item.value, 0), [data]);
+  const circumference = 2 * Math.PI * 42; // ~263.89
+
+  const segments = useMemo(() => {
+    let offset = 0;
+    return data.map((slice, index) => {
+      const percentage = total > 0 ? slice.value / total : 0;
+      const segment = percentage * circumference;
+      const result = {
+        ...slice,
+        strokeDasharray: `${Math.max(0, segment - 4)} ${circumference}`,
+        strokeDashoffset: -offset,
+        percentage: (percentage * 100).toFixed(1),
+        index,
+      };
+      offset += segment;
+      return result;
+    });
+  }, [data, total, circumference]);
 
   return (
-    <div className="flex flex-col gap-5 lg:flex-row lg:items-center">
-      <div className="relative mx-auto h-48 w-48">
-        <svg viewBox="0 0 120 120" className="h-full w-full -rotate-90">
-          <circle cx="60" cy="60" r="42" fill="transparent" stroke="rgba(255,255,255,0.06)" strokeWidth="12" />
-          {data.map((slice) => {
-            const segment = (slice.value / total) * circumference;
-            const circle = (
-              <circle
-                key={slice.label}
+    <div className="flex flex-col gap-6 lg:flex-row lg:items-center">
+      {/* Donut Container */}
+      <div className="relative mx-auto h-48 w-48 shrink-0">
+        <svg viewBox="0 0 120 120" className="h-full w-full">
+          {/* Background circle track */}
+          <circle cx="60" cy="60" r="42" fill="transparent" stroke="rgba(255,255,255,0.03)" strokeWidth="10" />
+          
+          {/* Segments */}
+          {segments.map((segment) => {
+            const isHovered = hoveredIndex === segment.index;
+            return (
+              <motion.circle
+                key={segment.label}
                 cx="60"
                 cy="60"
                 r="42"
                 fill="transparent"
-                stroke={slice.color}
-                strokeWidth="12"
-                strokeDasharray={`${segment} ${circumference - segment}`}
-                strokeDashoffset={-offset}
-                strokeLinecap="round"
+                stroke={segment.color}
+                strokeWidth={isHovered ? 14 : 10}
+                strokeDasharray={segment.strokeDasharray}
+                strokeDashoffset={segment.strokeDashoffset}
+                initial={{ pathLength: 0 }}
+                animate={{ pathLength: 1 }}
+                transition={{ duration: 0.5, ease: "easeOut" }}
+                className="transition-all duration-200 cursor-pointer origin-center"
+                style={{ transform: "rotate(-90deg)", transformOrigin: "60px 60px" }}
+                onMouseEnter={() => setHoveredIndex(segment.index)}
+                onMouseLeave={() => setHoveredIndex(null)}
               />
             );
-            offset += segment;
-            return circle;
           })}
         </svg>
-        <div className="absolute inset-0 flex flex-col items-center justify-center">
-          <p className="text-3xl font-semibold text-white">{data[0]?.value ?? 0}</p>
-          <p className="text-xs uppercase tracking-[0.2em] text-zinc-500">Selected</p>
+
+        {/* Dynamic Center Metric */}
+        <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+          <AnimatePresence mode="wait">
+            <motion.p
+              key={hoveredIndex === null ? "total" : `val-${hoveredIndex}`}
+              initial={{ opacity: 0, y: 5 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -5 }}
+              transition={{ duration: 0.15 }}
+              className="text-3xl font-black text-white tracking-tight"
+            >
+              {(hoveredIndex === null ? total : data[hoveredIndex].value).toLocaleString()}
+            </motion.p>
+          </AnimatePresence>
+          <AnimatePresence mode="wait">
+            <motion.p
+              key={hoveredIndex === null ? "total-lbl" : `lbl-${hoveredIndex}`}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 0.6 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.15 }}
+              className="text-[10px] uppercase font-bold tracking-[0.2em] text-zinc-400 mt-0.5"
+            >
+              {hoveredIndex === null ? "Total Cohort" : data[hoveredIndex].label}
+            </motion.p>
+          </AnimatePresence>
         </div>
       </div>
-      <div className="flex-1 space-y-3">
-        {data.map((slice) => (
-          <div key={slice.label} className="flex items-center justify-between rounded-2xl border border-white/6 bg-black/20 px-4 py-3">
-            <div className="flex items-center gap-3">
-              <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: slice.color }} />
-              <span className="text-sm text-zinc-200">{slice.label}</span>
+
+      {/* Legends and Linear Progress indicators */}
+      <div className="flex-1 space-y-3.5 w-full">
+        {segments.map((segment) => {
+          const isHovered = hoveredIndex === segment.index;
+          return (
+            <div
+              key={segment.label}
+              className={cn(
+                "group rounded-2xl border px-4 py-3 transition-all duration-200 cursor-pointer",
+                isHovered 
+                  ? "border-white/12 bg-white/[0.04] shadow-[0_4px_20px_rgba(255,255,255,0.02)] scale-[1.01]" 
+                  : "border-white/6 bg-black/20 hover:border-white/10 hover:bg-white/[0.02]"
+              )}
+              onMouseEnter={() => setHoveredIndex(segment.index)}
+              onMouseLeave={() => setHoveredIndex(null)}
+            >
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <span className="h-2.5 w-2.5 rounded-full shadow-[0_0_8px_currentColor]" style={{ backgroundColor: segment.color, color: segment.color }} />
+                  <span className="text-sm font-semibold text-zinc-300 group-hover:text-white transition-colors duration-200">
+                    {segment.label}
+                  </span>
+                </div>
+                <div className="flex items-baseline gap-1.5">
+                  <span className="text-sm font-bold text-white">{segment.value.toLocaleString()}</span>
+                  <span className="text-[10px] text-zinc-500 font-medium">{segment.percentage}%</span>
+                </div>
+              </div>
+              
+              {/* Sleek Progress Track */}
+              <div className="mt-2.5 h-1.5 w-full rounded-full bg-white/5 overflow-hidden">
+                <motion.div
+                  className="h-full rounded-full"
+                  style={{ backgroundColor: segment.color }}
+                  initial={{ width: 0 }}
+                  animate={{ width: `${segment.percentage}%` }}
+                  transition={{ duration: 0.5, ease: "easeOut", delay: 0.1 }}
+                />
+              </div>
             </div>
-            <span className="text-sm text-zinc-400">{((slice.value / total) * 100).toFixed(1)}%</span>
-          </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );

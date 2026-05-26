@@ -23,7 +23,7 @@ export const listScanners = async (_req: Request, res: Response) => {
         a.role, 
         a.is_active, 
         a.created_at,
-        (SELECT COUNT(*) FROM users u WHERE u.scanned_by_user_id = a.id) as scan_count
+        (SELECT COUNT(*) FROM users u WHERE u.scanned_by_user_id = a.id AND u.deleted_at IS NULL) as scan_count
       FROM admins a
       WHERE a.role = 'scanner'
       ORDER BY a.created_at DESC

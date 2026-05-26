@@ -1,9 +1,8 @@
 import { type ColumnDef } from "@tanstack/react-table";
-import { Trash2, UserCheck, UsersRound } from "lucide-react";
+import { Trash2, UserCheck } from "lucide-react";
 import { useCallback, useMemo } from "react";
 import {
   ActionButton,
-  ActivitySummaryCard,
   AnalyticsCard,
   AvatarCell,
   DataTable,
@@ -81,41 +80,34 @@ export function WaitingPage() {
       subtitle="Manage and promote entries from the holding queue."
     >
       <div className="flex flex-col gap-6">
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_280px] 2xl:grid-cols-[minmax(0,1fr)_300px] items-start">
-          {/* Left Content */}
-          <AnalyticsCard title="Waiting List Table" subtitle="Manage and promote entries from the holding queue.">
-            <DataTable data={users} columns={columns} />
-          </AnalyticsCard>
-
-          {/* Right Sidebar */}
-          <div className="flex flex-col gap-4">
-            <div className="hidden lg:contents">
-              <div className="sticky top-0 space-y-4">
-                <ActivitySummaryCard icon={<UsersRound className="h-5 w-5" />} title="Queue Depth" value={String(users.length)} caption="Users waiting" />
-                <AnalyticsCard title="Bulk Actions" subtitle="Fast-track queue" compact>
-                  <div className="grid grid-cols-1 gap-3">
-                    <PremiumButton size="sm" className="justify-center" onClick={handleQuickSelect} disabled={users.length === 0}>
-                      Top {QUICK_SELECT_COUNT}
-                    </PremiumButton>
-                    <PremiumButton size="sm" className="justify-center" variant="outline" onClick={handleDeleteLast} disabled={users.length === 0}>
-                      Pop Last
-                    </PremiumButton>
-                  </div>
-                </AnalyticsCard>
-              </div>
+        {/* Left Content */}
+        <AnalyticsCard 
+          title={
+            <span className="inline-flex items-center gap-3">
+              <span>Waiting List Table</span>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-emerald-300">
+                <span className="relative flex h-2 w-2">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                </span>
+                {users.length} in queue
+              </span>
+            </span>
+          }
+          subtitle="Manage and promote entries from the holding queue."
+          action={
+            <div className="flex items-center gap-2 sm:gap-3">
+              <PremiumButton size="sm" onClick={handleQuickSelect} disabled={users.length === 0}>
+                Top {QUICK_SELECT_COUNT}
+              </PremiumButton>
+              <PremiumButton size="sm" variant="outline" onClick={handleDeleteLast} disabled={users.length === 0}>
+                Pop Last
+              </PremiumButton>
             </div>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:hidden">
-              <ActivitySummaryCard icon={<UsersRound className="h-5 w-5" />} title="Queue Depth" value={String(users.length)} caption="Users waiting" />
-              <AnalyticsCard title="Bulk Actions" subtitle="Queue" compact>
-                <div className="grid grid-cols-1 gap-3">
-                  <PremiumButton size="sm" className="justify-center" onClick={handleQuickSelect}>
-                    Top {QUICK_SELECT_COUNT}
-                  </PremiumButton>
-                </div>
-              </AnalyticsCard>
-            </div>
-          </div>
-        </div>
+          }
+        >
+          <DataTable data={users} columns={columns} />
+        </AnalyticsCard>
       </div>
     </DashboardLayout>
   );

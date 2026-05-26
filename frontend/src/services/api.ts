@@ -103,6 +103,14 @@ export function mapApiUser(row: Record<string, unknown>): BandhilkiUser {
     scannedByName: row.scanned_by_name ? String(row.scanned_by_name) : undefined,
     scannedAt: row.scanned_at ? String(row.scanned_at) : undefined,
     qrToken: row.qr_token ? String(row.qr_token) : null,
+    // Extended attendee profile fields
+    age: row.age != null ? Number(row.age) : undefined,
+    state: row.state ? String(row.state) : undefined,
+    pincode: row.pincode ? String(row.pincode) : undefined,
+    timePreference: row.time_preference != null ? String(row.time_preference) : (row.timePreference != null ? String(row.timePreference) : undefined),
+    tshirtSize: row.tshirt_size != null ? String(row.tshirt_size) : (row.tshirtSize != null ? String(row.tshirtSize) : undefined),
+    importSource: row.import_source ? String(row.import_source) : undefined,
+    importedAt: row.imported_at ? String(row.imported_at) : undefined,
   };
 }
 

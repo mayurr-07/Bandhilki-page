@@ -21,6 +21,14 @@ export interface BandhilkiUser {
   scannedByName?: string;
   scannedAt?: string;
   qrToken?: string | null;
+  // Extended attendee profile fields (nullable for backward compat)
+  age?: number;
+  state?: string;
+  pincode?: string;
+  timePreference?: string;
+  tshirtSize?: string;
+  importSource?: string;
+  importedAt?: string;
 }
 
 export interface MetricSummary {

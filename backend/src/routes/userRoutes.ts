@@ -4,6 +4,7 @@ import {
   waitingUser,
   presentUser,
   deleteUser,
+  restoreUser,
   generateQr,
   sendEmail,
   resendEmail,
@@ -23,6 +24,7 @@ router.patch("/:id/select", selectUser);
 router.patch("/:id/waiting", waitingUser);
 router.patch("/:id/present", presentUser);
 router.delete("/:id", deleteUser);
+router.post("/:id/restore", restoreUser);
 router.post("/:id/generate-qr", generateQr);
 router.post("/:id/send-email", sendEmail);
 router.post("/:id/resend-email", resendEmail);

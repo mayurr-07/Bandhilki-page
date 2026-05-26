@@ -63,7 +63,7 @@ export const bulkGenerateQr = async (req: Request, res: Response): Promise<void>
     const result = await db.query<UserRow>(
       `SELECT id, name, email, status, qr_token, qr_generated, email_sent
        FROM users
-       WHERE id = ANY($1::uuid[])`,
+       WHERE id = ANY($1::uuid[]) AND deleted_at IS NULL`,
       [userIds]
     );
 
@@ -117,7 +117,7 @@ export const bulkSendEmail = async (req: Request, res: Response): Promise<void> 
     const result = await db.query<UserRow>(
       `SELECT id, name, email, status, qr_token, qr_generated, email_sent
        FROM users
-       WHERE id = ANY($1::uuid[])`,
+       WHERE id = ANY($1::uuid[]) AND deleted_at IS NULL`,
       [userIds]
     );
 

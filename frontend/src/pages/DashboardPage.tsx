@@ -10,6 +10,7 @@ import {
   RefreshCw,
   ScanLine,
   Trash2,
+  Upload,
   UserCheck,
   Users,
 } from "lucide-react";
@@ -35,6 +36,7 @@ import { useDashboardMetrics } from "../hooks/useDashboardMetrics";
 import { DashboardLayout } from "../layouts/DashboardLayout";
 import { useBandhilkiStore } from "../store/useBandhilkiStore";
 import type { BandhilkiUser } from "../types";
+import { ImportSelectedModal } from "../components/ImportSelectedModal";
 
 // Dev-safe minimum: low for testing, 300 for production builds.
 const IS_DEV = typeof window !== "undefined" && window.location.hostname === "localhost";
@@ -60,7 +62,6 @@ export function DashboardPage() {
   const generateQr = useBandhilkiStore((state) => state.generateQr);
   const resendEmail = useBandhilkiStore((state) => state.resendEmail);
   const deleteUser = useBandhilkiStore((state) => state.deleteUser);
-
   const [activeUser, setActiveUser] = useState<BandhilkiUser | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<BandhilkiUser | null>(null);
   const [modalType, setModalType] = useState<DashboardModal>(null);
@@ -69,8 +70,9 @@ export function DashboardPage() {
 
   // Random selection modal state
   const [randomCount, setRandomCount] = useState(MIN_SELECTION_COUNT);
-  const [randomCity, setRandomCity] = useState("");
-  const [randomKeyword, setRandomKeyword] = useState("");
+  const [randomCity, setRandomCity] = useState<string>("");
+  const [randomKeyword, setRandomKeyword] = useState<string>("");
+  const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [randomCountError, setRandomCountError] = useState<string | null>(null);
 
   // Toast
@@ -127,6 +129,7 @@ export function DashboardPage() {
             { label: "View", icon: <Eye className="h-4 w-4" />, action: () => { setActiveUser(user); setModalType("view"); }, variant: "default" as const },
             { label: "Generate QR", icon: <QrCode className="h-4 w-4" />, action: () => { if (!user.qrGenerated) { generateQr(user.id); showToast(`QR generated for ${user.name}`); } else { showToast("QR already generated", "warning"); } }, variant: "primary" as const, disabled: user.qrGenerated },
             { label: "Send Email", icon: <Mail className="h-4 w-4" />, action: () => { if (!user.emailSent) { resendEmail(user.id); showToast(`Email sent to ${user.name}`); } else { showToast("Email already sent", "warning"); } }, variant: "primary" as const, disabled: user.emailSent },
+            { label: "Delete", icon: <Trash2 className="h-4 w-4" />, action: () => { setDeleteTarget(user); setModalType("delete"); }, variant: "danger" as const },
           ];
         case "waiting":
           return [
@@ -248,17 +251,11 @@ export function DashboardPage() {
 
   const handleDelete = () => {
     if (!deleteTarget) return;
-    if (deleteTarget.status === "selected" || deleteTarget.status === "present") {
-      showToast("Cannot delete selected or present users", "error");
-      setDeleteTarget(null);
-      setModalType(null);
-      return;
-    }
     deleteUser(deleteTarget.id);
     showToast(`${deleteTarget.name} removed`, "error");
+    setDeleteTarget(null);
     setModalType(null);
   };
-
   const handleGoogleSync = async () => {
     if (isSyncing) return;
     setIsSyncing(true);
@@ -325,6 +322,12 @@ export function DashboardPage() {
                   tone: "outline",
                 },
                 {
+                  label: "Import Selected Users",
+                  onClick: () => setIsImportModalOpen(true),
+                  tone: "outline",
+                  icon: <Upload className="h-4 w-4" />
+                },
+                {
                   label: isSyncing ? "Syncing..." : "Sync Google Form",
                   onClick: handleGoogleSync,
                   tone: "outline",
@@ -375,17 +378,40 @@ export function DashboardPage() {
               </div>
             </div>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              <DetailField label="Mobile Number" value={activeUser.mobile} />
-              <DetailField label="Email" value={activeUser.email} />
-              <DetailField label="Address" value={activeUser.address ?? "Not Available"} />
-              <DetailField label="City" value={activeUser.city} />
-              <DetailField label="Organization" value={activeUser.organization ?? "Not Available"} />
-              <DetailField label="Gender" value={activeUser.gender ?? "Not Available"} />
-              <DetailField label="Registration Date" value={activeUser.registeredAt} />
-              <DetailField label="QR Generated" value={activeUser.qrGenerated ? "Yes" : "No"} />
-              <DetailField label="Email Sent" value={activeUser.emailSent ? "Yes" : "No"} />
-              <DetailField label="Attendance Status" value={activeUser.status === "present" ? "Present" : activeUser.status === "selected" ? "Selected" : "Pending"} />
-              <DetailField label="Scan Time" value={activeUser.scanTime ?? "Not Available"} />
+              <div className="col-span-full pt-2 first:pt-0">
+                <h4 className="text-xs font-bold tracking-[0.2em] uppercase text-rose-400 border-b border-white/10 pb-2 mb-2">Personal Information</h4>
+              </div>
+              <DetailField label="Full Name"        value={activeUser.name || "— Not Provided"} />
+              <DetailField label="Gender"           value={activeUser.gender || "— Not Provided"} />
+              <DetailField label="Age"              value={activeUser.age ? String(activeUser.age) : "— Not Provided"} />
+              <DetailField label="Mobile Number"    value={activeUser.mobile || "— Not Provided"} />
+              <DetailField label="Email"            value={activeUser.email || "— Not Provided"} />
+              <DetailField label="Organization"     value={activeUser.organization || "— Not Provided"} />
+
+              <div className="col-span-full pt-4">
+                <h4 className="text-xs font-bold tracking-[0.2em] uppercase text-rose-400 border-b border-white/10 pb-2 mb-2">Location Information</h4>
+              </div>
+              <DetailField label="Address"          value={activeUser.address || "— Not Provided"} />
+              <DetailField label="City"             value={activeUser.city || "— Not Provided"} />
+              <DetailField label="State"            value={activeUser.state || "— Not Provided"} />
+              <DetailField label="Pincode"          value={activeUser.pincode || "— Not Provided"} />
+
+              <div className="col-span-full pt-4">
+                <h4 className="text-xs font-bold tracking-[0.2em] uppercase text-rose-400 border-b border-white/10 pb-2 mb-2">Event Information</h4>
+              </div>
+              <DetailField label="Time Preference"  value={activeUser.timePreference || "— Not Provided"} />
+              <DetailField label="T-shirt Size"     value={activeUser.tshirtSize || "— Not Provided"} />
+
+              <div className="col-span-full pt-4">
+                <h4 className="text-xs font-bold tracking-[0.2em] uppercase text-rose-400 border-b border-white/10 pb-2 mb-2">System Information</h4>
+              </div>
+              <DetailField label="Attendance"       value={activeUser.status === "present" ? "Present" : activeUser.status === "selected" ? "Selected" : "Pending"} />
+              <DetailField label="Email Sent"       value={activeUser.emailSent ? "Yes" : "No"} />
+              <DetailField label="QR Generated"    value={activeUser.qrGenerated ? "Yes" : "No"} />
+              <DetailField label="Registration Date" value={activeUser.registeredAt || "— Not Provided"} />
+              <DetailField label="Scan Time"        value={activeUser.scanTime || "— Not Provided"} />
+              <DetailField label="Scanned By"       value={activeUser.scannedByName || "— Not Provided"} />
+              <DetailField label="Scanned At"       value={activeUser.scannedAt ? new Date(activeUser.scannedAt).toLocaleString() : "— Not Provided"} />
             </div>
           </div>
         ) : null}
@@ -500,7 +526,7 @@ export function DashboardPage() {
       <PremiumModal
         isOpen={modalType === "delete" && Boolean(deleteTarget)}
         onClose={() => { setDeleteTarget(null); setModalType(null); }}
-        title="Delete Registration"
+        title="Remove Attendee"
         subtitle="This action cannot be undone."
         size="sm"
       >
@@ -510,8 +536,14 @@ export function DashboardPage() {
               <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-rose-400/30 bg-black/30 text-rose-200">
                 <AlertTriangle className="h-6 w-6" />
               </div>
-              <p className="text-lg font-semibold text-white">Delete {deleteTarget.name}?</p>
-              <p className="mt-2 text-sm text-zinc-400">This registration will be permanently removed from the system.</p>
+              <p className="text-lg font-semibold text-white">Remove attendee?</p>
+              <p className="mt-2 text-sm text-zinc-400 whitespace-pre-line">
+                {deleteTarget.status === "selected"
+                  ? "This attendee will lose selected access and their QR pass will immediately stop working.\n\nHistorical records will remain preserved."
+                  : deleteTarget.status === "waiting"
+                  ? "This attendee will be removed from the waiting list.\n\nHistorical records will remain preserved."
+                  : "This attendee will be removed from active registrations.\n\nHistorical records will remain preserved."}
+              </p>
             </div>
             <div className="flex gap-3">
               <PremiumButton className="flex-1 justify-center border-rose-500/40 bg-gradient-to-r from-rose-700/70 to-red-600/70 shadow-[0_0_22px_rgba(244,63,94,0.2)]" onClick={handleDelete}>
@@ -523,6 +555,8 @@ export function DashboardPage() {
         ) : null}
       </PremiumModal>
 
+
+
       {/* ─── Toast ────────────────────────────────────────────────────── */}
       <AnimatePresence>
         {toast ? (
@@ -531,6 +565,17 @@ export function DashboardPage() {
           </div>
         ) : null}
       </AnimatePresence>
+
+      <ImportSelectedModal 
+        isOpen={isImportModalOpen} 
+        onClose={() => setIsImportModalOpen(false)} 
+        onSuccess={() => {
+          setIsImportModalOpen(false);
+          const fetchUsers = useBandhilkiStore.getState().fetchUsers;
+          void fetchUsers();
+          showToast("Import successful, dashboard data refreshed.");
+        }} 
+      />
     </DashboardLayout>
   );
 }

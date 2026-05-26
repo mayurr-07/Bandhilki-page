@@ -5,8 +5,8 @@ export const getRegistrations = async (_req: Request, res: Response) => {
   try {
     const isAdmin = _req.admin?.role === "admin";
     const query = isAdmin 
-      ? `SELECT * FROM users ORDER BY created_at DESC`
-      : `SELECT * FROM users WHERE status = 'present' ORDER BY scan_time DESC`;
+      ? `SELECT * FROM users WHERE deleted_at IS NULL ORDER BY created_at DESC`
+      : `SELECT * FROM users WHERE status = 'present' AND deleted_at IS NULL ORDER BY scan_time DESC`;
 
     const result = await db.query(query);
 

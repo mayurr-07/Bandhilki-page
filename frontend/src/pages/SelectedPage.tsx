@@ -1,7 +1,6 @@
 import { type ColumnDef } from "@tanstack/react-table";
 import { AnimatePresence } from "framer-motion";
 import {
-  AlertTriangle,
   Download,
   Eye,
   FileArchive,
@@ -9,7 +8,7 @@ import {
   MoveRight,
   QrCode,
   Send,
-  ShieldCheck,
+  Upload,
   UserCheck,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -17,7 +16,6 @@ import { useNavigate } from "react-router-dom";
 import { cn } from "../utils/cn";
 import {
   ActionButton,
-  ActivitySummaryCard,
   AnalyticsCard,
   AvatarCell,
   DataTable,
@@ -31,6 +29,7 @@ import { useBandhilkiStore } from "../store/useBandhilkiStore";
 import { useAuthStore } from "../store/useAuthStore";
 import { apiFetch } from "../services/api";
 import type { BandhilkiUser } from "../types";
+import { ImportSelectedModal } from "../components/ImportSelectedModal";
 
 type ModalType = "view" | "bulk-qr" | "bulk-email" | "qr-preview" | "resend-confirm" | null;
 
@@ -56,6 +55,7 @@ export function SelectedPage() {
 
   const [activeUserId, setActiveUserId] = useState<string | null>(null);
   const [modalType, setModalType] = useState<ModalType>(null);
+  const [isImportModalOpen, setIsImportModalOpen] = useState(false);
 
   const [resendUserId, setResendUserId] = useState<string | null>(null);
   const [isResending, setIsResending] = useState(false);
@@ -101,9 +101,20 @@ export function SelectedPage() {
     };
   }, []);
 
+  const [cityFilter, setCityFilter] = useState<string>("all");
+  const [tshirtFilter, setTshirtFilter] = useState<string>("all");
+
+  const cityOptions = useMemo(() => Array.from(new Set(allUsers.filter(u => u.status === "selected" && u.city).map(u => u.city))), [allUsers]);
+  const tshirtOptions = useMemo(() => Array.from(new Set(allUsers.filter(u => u.status === "selected" && u.tshirtSize).map(u => u.tshirtSize))), [allUsers]);
+
   const users = useMemo(
-    () => allUsers.filter((user) => user.status === "selected"),
-    [allUsers]
+    () => allUsers.filter((user) => {
+      if (user.status !== "selected") return false;
+      if (cityFilter !== "all" && user.city !== cityFilter) return false;
+      if (tshirtFilter !== "all" && user.tshirtSize !== tshirtFilter) return false;
+      return true;
+    }),
+    [allUsers, cityFilter, tshirtFilter]
   );
 
   const activeUser = useMemo(() => {
@@ -376,65 +387,73 @@ export function SelectedPage() {
       subtitle="Manage confirmed cohort, QR generation, and email dispatch."
     >
       <div className="flex flex-col gap-6">
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_280px] 2xl:grid-cols-[minmax(0,1fr)_300px] items-start">
-          {/* Left Content */}
-          <AnalyticsCard title="Campaign Control Hub" subtitle="Manage QR and email workflows for selected attendees.">
-            <div className="mb-6 flex flex-col gap-4 border-b border-white/5 pb-6 sm:flex-row sm:items-center sm:justify-between">
-              <div className="min-w-0">
-                <h4 className="text-[11px] font-black uppercase tracking-widest text-rose-300/80">Bulk Operations</h4>
-                <p className="mt-1 text-xs text-zinc-500">Fast-track delivery pipeline.</p>
-              </div>
-              <div className="flex flex-wrap gap-2 sm:gap-3">
-                <PremiumButton size="sm" onClick={() => setModalType("bulk-qr")} disabled={metrics.pendingQrCount === 0 || isBulkQrLoading}>
-                  <QrCode className={cn("h-3.5 w-3.5", isBulkQrLoading && "animate-spin")} />
-                  QR ({metrics.pendingQrCount})
-                </PremiumButton>
-                <PremiumButton size="sm" variant="secondary" onClick={() => setModalType("bulk-email")} disabled={metrics.pendingEmailCount === 0 || isBulkEmailLoading}>
-                  <Send className={cn("h-3.5 w-3.5", isBulkEmailLoading && "animate-spin")} />
-                  Email ({metrics.pendingEmailCount})
-                </PremiumButton>
-                <div className="flex w-full gap-2 sm:w-auto sm:gap-3">
-                  <PremiumButton size="sm" variant="outline" onClick={handleExportZip} disabled={isExportZipLoading || metrics.total === 0}>
-                    <FileArchive className={cn("h-3.5 w-3.5", isExportZipLoading && "animate-spin")} /> ZIP
-                  </PremiumButton>
-                  <PremiumButton size="sm" variant="outline" onClick={handleExportPdf} disabled={isExportPdfLoading || metrics.total === 0}>
-                    <Download className={cn("h-3.5 w-3.5", isExportPdfLoading && "animate-spin")} /> PDF
-                  </PremiumButton>
-                </div>
-              </div>
+        {/* Left Content */}
+        <AnalyticsCard title="Campaign Control Hub" subtitle="Manage QR and email workflows for selected attendees.">
+          <div className="mb-6 flex flex-col gap-4 border-b border-white/5 pb-6 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
+              <h4 className="text-[11px] font-black uppercase tracking-widest text-rose-300/80">Bulk Operations</h4>
+              <p className="mt-1 text-xs text-zinc-500">Fast-track delivery pipeline.</p>
             </div>
-            {users.length > 0 ? (
-              <DataTable data={users} columns={columns} />
-            ) : (
-              <div className="rounded-[24px] border border-white/8 bg-white/[0.03] px-6 py-16 text-center shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
-                <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl border border-white/10 bg-black/20 text-fuchsia-400 shadow-[0_0_24px_rgba(217,70,239,0.08)]">
-                  <UserCheck className="h-8 w-8" />
-                </div>
-                <h3 className="text-xl font-semibold text-white">No Selected Users</h3>
-                <p className="mt-2 text-sm text-zinc-500">Attendees will appear here after selection.</p>
-                <PremiumButton variant="outline" className="mt-6" onClick={() => navigate("/registrations")}>
-                  Go To Registrations
+            <div className="flex flex-wrap gap-2 sm:gap-3">
+              <PremiumButton size="sm" onClick={() => setIsImportModalOpen(true)}>
+                <Upload className="h-3.5 w-3.5" />
+                Import Selected Users
+              </PremiumButton>
+              <PremiumButton size="sm" onClick={() => setModalType("bulk-qr")} disabled={metrics.pendingQrCount === 0 || isBulkQrLoading}>
+                <QrCode className={cn("h-3.5 w-3.5", isBulkQrLoading && "animate-spin")} />
+                QR ({metrics.pendingQrCount})
+              </PremiumButton>
+              <PremiumButton size="sm" variant="secondary" onClick={() => setModalType("bulk-email")} disabled={metrics.pendingEmailCount === 0 || isBulkEmailLoading}>
+                <Send className={cn("h-3.5 w-3.5", isBulkEmailLoading && "animate-spin")} />
+                Email ({metrics.pendingEmailCount})
+              </PremiumButton>
+              <div className="flex w-full gap-2 sm:w-auto sm:gap-3">
+                <PremiumButton size="sm" variant="outline" onClick={handleExportZip} disabled={isExportZipLoading || metrics.total === 0}>
+                  <FileArchive className={cn("h-3.5 w-3.5", isExportZipLoading && "animate-spin")} /> ZIP
+                </PremiumButton>
+                <PremiumButton size="sm" variant="outline" onClick={handleExportPdf} disabled={isExportPdfLoading || metrics.total === 0}>
+                  <Download className={cn("h-3.5 w-3.5", isExportPdfLoading && "animate-spin")} /> PDF
                 </PremiumButton>
               </div>
-            )}
-          </AnalyticsCard>
-
-          {/* Right Sidebar */}
-          <div className="flex flex-col gap-4">
-            <div className="hidden lg:contents">
-              <div className="sticky top-0 space-y-4">
-                <ActivitySummaryCard icon={<ShieldCheck className="h-5 w-5" />} title="Selected" value={String(metrics.total)} caption="Total Invitees" />
-                <ActivitySummaryCard icon={<QrCode className="h-5 w-5" />} title="QR Coverage" value={`${metrics.qrGeneratedCount}/${metrics.total || 0}`} caption={`${metrics.pendingQrCount} pending`} />
-                <ActivitySummaryCard icon={<Send className="h-5 w-5" />} title="Email Sent" value={`${metrics.emailSentCount}/${metrics.total || 0}`} caption={`${metrics.pendingEmailCount} pending`} />
-                <ActivitySummaryCard icon={<AlertTriangle className="h-5 w-5" />} title="Actions" value={String(metrics.pendingActions)} caption="Total Ops Pending" />
-              </div>
-            </div>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:hidden">
-              <ActivitySummaryCard icon={<ShieldCheck className="h-5 w-5" />} title="Selected" value={String(metrics.total)} caption="Total Invitees" />
-              <ActivitySummaryCard icon={<QrCode className="h-5 w-5" />} title="QR Coverage" value={`${metrics.qrGeneratedCount}/${metrics.total || 0}`} caption={`${metrics.pendingQrCount} pending`} />
             </div>
           </div>
-        </div>
+          {users.length > 0 || cityFilter !== "all" || tshirtFilter !== "all" ? (
+            <>
+              <div className="mb-4 flex flex-wrap items-center gap-3">
+                <select value={cityFilter} onChange={(e) => setCityFilter(e.target.value)} className="h-11 flex-1 rounded-2xl border border-white/10 bg-white/[0.03] px-3 text-sm text-white outline-none sm:px-4 lg:w-44 lg:flex-none">
+                  <option value="all">All Cities</option>
+                  {cityOptions.map((c) => <option key={String(c)} value={String(c)}>{c}</option>)}
+                </select>
+                <select value={tshirtFilter} onChange={(e) => setTshirtFilter(e.target.value)} className="h-11 flex-1 rounded-2xl border border-white/10 bg-white/[0.03] px-3 text-sm text-white outline-none sm:px-4 lg:w-44 lg:flex-none">
+                  <option value="all">All T-shirt Sizes</option>
+                  {tshirtOptions.map((c) => <option key={String(c)} value={String(c)}>{c}</option>)}
+                </select>
+              </div>
+              {users.length > 0 ? (
+                <DataTable data={users} columns={columns} />
+              ) : (
+                <div className="rounded-[24px] border border-white/8 bg-white/[0.03] px-6 py-16 text-center shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
+                  <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl border border-white/10 bg-black/20 text-fuchsia-400 shadow-[0_0_24px_rgba(217,70,239,0.08)]">
+                    <UserCheck className="h-8 w-8" />
+                  </div>
+                  <h3 className="text-xl font-semibold text-white">No matches found</h3>
+                  <p className="mt-2 text-sm text-zinc-500">Adjust your filters to see results.</p>
+                </div>
+              )}
+            </>
+          ) : (
+            <div className="rounded-[24px] border border-white/8 bg-white/[0.03] px-6 py-16 text-center shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
+              <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl border border-white/10 bg-black/20 text-fuchsia-400 shadow-[0_0_24px_rgba(217,70,239,0.08)]">
+                <UserCheck className="h-8 w-8" />
+              </div>
+              <h3 className="text-xl font-semibold text-white">No Selected Users</h3>
+              <p className="mt-2 text-sm text-zinc-500">Attendees will appear here after selection.</p>
+              <PremiumButton variant="outline" className="mt-6" onClick={() => navigate("/registrations")}>
+                Go To Registrations
+              </PremiumButton>
+            </div>
+          )}
+        </AnalyticsCard>
 
 
         {/* Modals */}
@@ -450,10 +469,41 @@ export function SelectedPage() {
                   <p className="text-sm text-zinc-500">{activeUser.email}</p>
                 </div>
               </div>
-              <div className="grid gap-4 sm:grid-cols-3">
-                <DetailField label="Mobile" value={activeUser.mobile} />
-                <DetailField label="City" value={activeUser.city} />
-                <DetailField label="Status" value={activeUser.status} />
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                <div className="col-span-full pt-2 first:pt-0">
+                  <h4 className="text-xs font-bold tracking-[0.2em] uppercase text-rose-400 border-b border-white/10 pb-2 mb-2">Personal Information</h4>
+                </div>
+                <DetailField label="Full Name"        value={activeUser.name || "— Not Provided"} />
+                <DetailField label="Gender"           value={activeUser.gender || "— Not Provided"} />
+                <DetailField label="Age"              value={activeUser.age ? String(activeUser.age) : "— Not Provided"} />
+                <DetailField label="Mobile Number"    value={activeUser.mobile || "— Not Provided"} />
+                <DetailField label="Email"            value={activeUser.email || "— Not Provided"} />
+                <DetailField label="Organization"     value={activeUser.organization || "— Not Provided"} />
+
+                <div className="col-span-full pt-4">
+                  <h4 className="text-xs font-bold tracking-[0.2em] uppercase text-rose-400 border-b border-white/10 pb-2 mb-2">Location Information</h4>
+                </div>
+                <DetailField label="Address"          value={activeUser.address || "— Not Provided"} />
+                <DetailField label="City"             value={activeUser.city || "— Not Provided"} />
+                <DetailField label="State"            value={activeUser.state || "— Not Provided"} />
+                <DetailField label="Pincode"          value={activeUser.pincode || "— Not Provided"} />
+
+                <div className="col-span-full pt-4">
+                  <h4 className="text-xs font-bold tracking-[0.2em] uppercase text-rose-400 border-b border-white/10 pb-2 mb-2">Event Information</h4>
+                </div>
+                <DetailField label="Time Preference"  value={activeUser.timePreference || "— Not Provided"} />
+                <DetailField label="T-shirt Size"     value={activeUser.tshirtSize || "— Not Provided"} />
+
+                <div className="col-span-full pt-4">
+                  <h4 className="text-xs font-bold tracking-[0.2em] uppercase text-rose-400 border-b border-white/10 pb-2 mb-2">System Information</h4>
+                </div>
+                <DetailField label="Attendance"       value={activeUser.status === "present" ? "Present" : activeUser.status === "selected" ? "Selected" : "Pending"} />
+                <DetailField label="Email Sent"       value={activeUser.emailSent ? "Yes" : "No"} />
+                <DetailField label="QR Generated"    value={activeUser.qrGenerated ? "Yes" : "No"} />
+                <DetailField label="Registration Date" value={activeUser.registeredAt || "— Not Provided"} />
+                <DetailField label="Scan Time"        value={activeUser.scanTime || "— Not Provided"} />
+                <DetailField label="Scanned By"       value={activeUser.scannedByName || "— Not Provided"} />
+                <DetailField label="Scanned At"       value={activeUser.scannedAt ? new Date(activeUser.scannedAt).toLocaleString() : "— Not Provided"} />
               </div>
             </div>
           )}
@@ -523,6 +573,17 @@ export function SelectedPage() {
           )}
         </AnimatePresence>
       </div>
+
+      <ImportSelectedModal 
+        isOpen={isImportModalOpen} 
+        onClose={() => setIsImportModalOpen(false)} 
+        onSuccess={() => {
+          setIsImportModalOpen(false);
+          const fetchUsers = useBandhilkiStore.getState().fetchUsers;
+          void fetchUsers();
+          showToast("Import successful, selected pool refreshed.");
+        }} 
+      />
     </DashboardLayout>
   );
 }

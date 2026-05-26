@@ -40,16 +40,71 @@ export async function syncGoogleSheet() {
     console.log(`[GOOGLE_SYNC] Discovered sheet title: "${sheetTitle}"`);
     
     // 2. Fetch Data
-    // Range A:G covers: Timestamp, Name, Email, Phone, City, Organization, Gender
+    // Range A:Z covers all potential columns: Timestamp, Name, Email, Phone, City, Organization, Gender, Age, Address, etc.
     const response = await sheets.spreadsheets.values.get({
       spreadsheetId,
-      range: `${sheetTitle}!A:G`, 
+      range: `${sheetTitle}!A:Z`, 
     });
 
     const allRows = response.data.values || [];
     console.log(`[GOOGLE_SYNC] Total raw rows found: ${allRows.length}`);
 
-    // Programmatic Header Skipping
+    // Programmatic Header Extraction
+    if (allRows.length === 0) {
+      console.log("[GOOGLE_SYNC] Empty spreadsheet.");
+      return { 
+        success: true, 
+        imported: 0, 
+        duplicates: 0, 
+        failed: 0, 
+        totalRows: 0,
+        message: "No data rows found."
+      };
+    }
+
+    const headers = allRows[0].map(h => 
+      String(h || "")
+        .toLowerCase()
+        .replace(/[^\w\s]/g, "")
+        .replace(/\s+/g, ' ')
+        .trim()
+    );
+    const findHeaderIndex = (aliases: string[]): number => {
+      for (const alias of aliases) {
+        const normalizedAlias = alias
+          .toLowerCase()
+          .replace(/[^\w\s]/g, "")
+          .replace(/\s+/g, ' ')
+          .trim();
+        const idx = headers.indexOf(normalizedAlias);
+        if (idx !== -1) return idx;
+      }
+      return -1;
+    };
+
+    const nameIdx = findHeaderIndex(["Full Name", "Name", "full_name"]);
+    const emailIdx = findHeaderIndex(["Email"]);
+    const phoneIdx = findHeaderIndex(["Phone Number", "Phone", "Mobile", "Mobile Number", "phone_number"]);
+    const cityIdx = findHeaderIndex(["City", "City?"]);
+    const orgIdx = findHeaderIndex([
+      "College / organisation ?",
+      "College / organisation",
+      "College/organisation",
+      "College / organization ?",
+      "College / organization",
+      "Organization",
+      "College",
+      "college_organisation",
+      "college / organisation ?"
+    ]);
+    const genderIdx = findHeaderIndex(["Gender", "Gender?"]);
+    const ageIdx = findHeaderIndex(["Age"]);
+    const addressIdx = findHeaderIndex(["Address"]);
+    const stateIdx = findHeaderIndex(["State"]);
+    const pincodeIdx = findHeaderIndex(["Pin code", "Pincode", "pin_code"]);
+    const timePrefIdx = findHeaderIndex(["Time preference", "Time preference?", "Time_preference", "time_preference"]);
+    const tshirtIdx = findHeaderIndex(["T-shirt size", "Tshirt size", "Tshirt_size", "T shirt size", "tshirt_size", "t-shirt size"]);
+
     const rows = allRows.length > 1 ? allRows.slice(1) : [];
 
     if (rows.length === 0) {
@@ -73,13 +128,22 @@ export async function syncGoogleSheet() {
       const row = rows[i];
       const rowIndex = i + 2; // +1 for 0-indexing, +1 for header row skipped
 
-      // Defensive Mapping (Column Order: 0:Timestamp, 1:Name, 2:Email, 3:Phone, 4:City, 5:College, 6:Gender)
-      const rawName   = row[1];
-      const rawEmail  = row[2];
-      const rawPhone  = row[3];
-      const rawCity   = row[4];
-      const rawOrg    = row[5];
-      const rawGender = row[6];
+      const getValue = (idx: number): string => {
+        return idx !== -1 && idx < row.length ? String(row[idx]).trim() : "";
+      };
+
+      const rawName   = getValue(nameIdx);
+      const rawEmail  = getValue(emailIdx);
+      const rawPhone  = getValue(phoneIdx);
+      const rawCity   = getValue(cityIdx);
+      const rawOrg    = getValue(orgIdx);
+      const rawGender = getValue(genderIdx);
+      const rawAge    = getValue(ageIdx);
+      const rawAddr   = getValue(addressIdx);
+      const rawState  = getValue(stateIdx);
+      const rawPin    = getValue(pincodeIdx);
+      const rawTime   = getValue(timePrefIdx);
+      const rawTshirt = getValue(tshirtIdx);
 
       // Validation
       if (!rawEmail || !rawPhone || !rawName) {
@@ -89,12 +153,25 @@ export async function syncGoogleSheet() {
       }
 
       // Normalization
-      const name         = String(rawName).trim();
-      const email        = String(rawEmail).trim().toLowerCase();
-      const mobile       = String(rawPhone).trim();
-      const city         = rawCity ? String(rawCity).trim() : "";
-      const organization = rawOrg ? String(rawOrg).trim() : "";
-      const gender       = rawGender ? String(rawGender).trim() : "";
+      const name            = rawName;
+      const email           = rawEmail.toLowerCase();
+      const mobile          = rawPhone;
+      const city            = rawCity;
+      const organization    = rawOrg;
+      const gender          = rawGender;
+      const address         = rawAddr;
+      const state           = rawState;
+      const pincode         = rawPin;
+      const timePreference  = rawTime;
+      const tshirtSize      = rawTshirt;
+      
+      let age: number | null = null;
+      if (rawAge) {
+        const parsedAge = parseInt(rawAge, 10);
+        if (!isNaN(parsedAge)) {
+          age = parsedAge;
+        }
+      }
 
       try {
         // 4. Duplicate Detection (Email or Phone)
@@ -114,10 +191,11 @@ export async function syncGoogleSheet() {
         
         const insertResult = await db.query(
           `INSERT INTO users (
-            name, email, mobile, city, organization, gender, status, source
-          ) VALUES ($1, $2, $3, $4, $5, $6, 'registration', 'google_form')
+            name, email, mobile, city, organization, gender, status, source,
+            age, address, state, pincode, time_preference, tshirt_size
+          ) VALUES ($1, $2, $3, $4, $5, $6, 'registration', 'google_form', $7, $8, $9, $10, $11, $12)
           RETURNING id`,
-          [name, email, mobile, city, organization, gender]
+          [name, email, mobile, city, organization, gender, age, address, state, pincode, timePreference, tshirtSize]
         );
 
         const newId = insertResult.rows[0]?.id;

@@ -28,7 +28,7 @@ async function getQrBuffer(user: any) {
 export const exportQrZip = async (req: Request, res: Response): Promise<void> => {
   try {
     const result = await db.query(
-      `SELECT id, name, email, status, qr_token FROM users WHERE status = 'selected'`
+      `SELECT id, name, email, status, qr_token FROM users WHERE status = 'selected' AND deleted_at IS NULL`
     );
     const users = result.rows;
 
@@ -57,7 +57,7 @@ export const exportQrZip = async (req: Request, res: Response): Promise<void> =>
 export const exportQrPdf = async (req: Request, res: Response): Promise<void> => {
   try {
     const result = await db.query(
-      `SELECT id, name, email, city, status, qr_token FROM users WHERE status = 'selected'`
+      `SELECT id, name, email, city, status, qr_token, tshirt_size, time_preference FROM users WHERE status = 'selected' AND deleted_at IS NULL`
     );
     const users = result.rows;
 
@@ -102,6 +102,12 @@ export const exportQrPdf = async (req: Request, res: Response): Promise<void> =>
       doc.fontSize(14).font("Helvetica-Bold").text(user.name, textX, textY, { width: colWidth - 140, ellipsis: true });
       doc.fontSize(10).font("Helvetica").fillColor("#555555").text(user.email || "No Email", textX, textY + 20, { width: colWidth - 140, ellipsis: true });
       doc.fontSize(10).text(user.city || "No City", textX, textY + 35, { width: colWidth - 140, ellipsis: true });
+      
+      let extraInfo = "";
+      if (user.tshirt_size) extraInfo += `T-Shirt: ${user.tshirt_size}  `;
+      if (user.time_preference) extraInfo += `Pref: ${user.time_preference}`;
+      if (extraInfo) doc.fontSize(9).fillColor("#888888").text(extraInfo, textX, textY + 50, { width: colWidth - 140, ellipsis: true });
+
       doc.fontSize(8).fillColor("#000000").text(`Token: ${token}`, x + 15, y + 125);
 
       col++;

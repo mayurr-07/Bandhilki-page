@@ -297,7 +297,7 @@ export const useBandhilkiStore = create<BandhilkiState>()(
   persist(
     (set, _get) => ({
       settings: defaultSettings,
-      users: IS_DEV ? sampleUsers : [],
+      users: [],
       scanners: [],
       metrics: baseMetrics,
       lineSeries,
@@ -366,9 +366,9 @@ export const useBandhilkiStore = create<BandhilkiState>()(
         }));
         try {
           const res = await apiFetch<Record<string, unknown>>(`/users/${id}/generate-qr`, { method: "POST" });
-          if (res.data) {
+          if (res.data && res.data.user) {
             set((state) => ({
-              users: state.users.map((u) => (u.id === id ? mapApiUser(res.data as Record<string, unknown>) : u)),
+              users: state.users.map((u) => (u.id === id ? mapApiUser(res.data.user as Record<string, unknown>) : u)),
             }));
           }
         } catch (err) {

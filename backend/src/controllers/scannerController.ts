@@ -29,7 +29,7 @@ export const verifyQr = async (req: Request, res: Response) => {
   try {
     // Look up user by token (partial index makes this O(1) for large tables)
     const lookup = await db.query(
-      `SELECT * FROM users WHERE qr_token = $1 LIMIT 1`,
+      `SELECT * FROM users WHERE qr_token = $1 AND deleted_at IS NULL LIMIT 1`,
       [token.trim()]
     );
 
@@ -123,7 +123,7 @@ export const verifyByPayload = async (req: Request, res: Response) => {
 
     // Delegate to token verification by reusing verifyQr logic inline
     const lookup = await db.query(
-      `SELECT * FROM users WHERE qr_token = $1 LIMIT 1`,
+      `SELECT * FROM users WHERE qr_token = $1 AND deleted_at IS NULL LIMIT 1`,
       [parsed.token]
     );
 
@@ -176,6 +176,7 @@ export const scannerStats = async (_req: Request, res: Response) => {
         COUNT(*) FILTER (WHERE status = 'registration') AS registration_count,
         COUNT(*)                                       AS total
       FROM users
+      WHERE deleted_at IS NULL
     `);
     ok(res, result.rows[0]);
   } catch (error) {
@@ -188,7 +189,7 @@ export const myScannerStats = async (req: Request, res: Response) => {
     const result = await db.query(
       `SELECT COUNT(*) as scan_count
        FROM users
-       WHERE scanned_by_user_id = $1`,
+       WHERE scanned_by_user_id = $1 AND deleted_at IS NULL`,
       [req.admin?.sub]
     );
     ok(res, {

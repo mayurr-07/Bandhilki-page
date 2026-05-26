@@ -1,9 +1,8 @@
 import { type ColumnDef } from "@tanstack/react-table";
 import { AnimatePresence } from "framer-motion";
-import { BarChart3, ShieldCheck, Download } from "lucide-react";
+import { ShieldCheck, Download } from "lucide-react";
 import { useCallback, useMemo, useRef, useState } from "react";
 import {
-  ActivitySummaryCard,
   AnalyticsCard,
   AvatarCell,
   DataTable,
@@ -46,24 +45,22 @@ export function PresentPage() {
   }, []);
 
   // Derive present users
+  const [timePreferenceFilter, setTimePreferenceFilter] = useState<string>("all");
+
+  const timePreferenceOptions = useMemo(() => Array.from(new Set(allUsers.filter(u => u.status === "present" && u.timePreference).map(u => u.timePreference))), [allUsers]);
+
   const users = useMemo(
-    () => allUsers.filter((user) => user.status === "present"),
-    [allUsers]
+    () => allUsers.filter((user) => {
+      if (user.status !== "present") return false;
+      if (timePreferenceFilter !== "all" && user.timePreference !== timePreferenceFilter) return false;
+      return true;
+    }),
+    [allUsers, timePreferenceFilter]
   );
 
   const presentCount = users.length;
 
-  const selectedCount = useMemo(
-    () => allUsers.filter((user) => user.status === "selected").length,
-    [allUsers]
-  );
 
-  const attendance = useMemo(() => {
-    if (selectedCount > 0) {
-      return ((presentCount / selectedCount) * 100).toFixed(1);
-    }
-    return "0.0";
-  }, [presentCount, selectedCount]);
 
   // Export handlers
   const handleExportPdf = useCallback(async () => {
@@ -168,7 +165,11 @@ export function PresentPage() {
             <span className="text-sm font-bold tracking-wide text-zinc-300">Live Attendance Tracking</span>
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            <span className="text-xs font-black text-emerald-400 bg-emerald-500/10 rounded-xl px-3 py-2 border border-emerald-500/10 tracking-widest uppercase">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-emerald-300 shadow-[0_0_12px_rgba(16,185,129,0.15)]">
+              <span className="relative flex h-2 w-2">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+              </span>
               Present Count: {presentCount}
             </span>
             <PremiumButton 
@@ -193,26 +194,32 @@ export function PresentPage() {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_280px] 2xl:grid-cols-[minmax(0,1fr)_300px] items-start">
-          {/* Left Content */}
-          <AnalyticsCard title="Attendance Analytics" subtitle="Track every successful entry with premium clarity.">
-            <DataTable data={users} columns={columns} />
-          </AnalyticsCard>
-
-          {/* Right Sidebar */}
-          <div className="flex flex-col gap-4">
-            <div className="hidden lg:contents">
-              <div className="sticky top-0 space-y-4">
-                <ActivitySummaryCard icon={<ShieldCheck className="h-5 w-5" />} title="Present" value={String(presentCount)} caption="Verified entries" />
-                <ActivitySummaryCard icon={<BarChart3 className="h-5 w-5" />} title="Coverage" value={`${attendance}%`} caption="Total progress" />
+        {/* Left Content */}
+        <AnalyticsCard title="Attendance Analytics" subtitle="Track every successful entry with premium clarity.">
+          {users.length > 0 || timePreferenceFilter !== "all" ? (
+            <>
+              <div className="mb-4 flex flex-wrap items-center gap-3">
+                <select value={timePreferenceFilter} onChange={(e) => setTimePreferenceFilter(e.target.value)} className="h-11 flex-1 rounded-2xl border border-white/10 bg-white/[0.03] px-3 text-sm text-white outline-none sm:px-4 lg:w-44 lg:flex-none">
+                  <option value="all">All Time Preferences</option>
+                  {timePreferenceOptions.map((c) => <option key={String(c)} value={String(c)}>{c}</option>)}
+                </select>
               </div>
-            </div>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:hidden">
-              <ActivitySummaryCard icon={<ShieldCheck className="h-5 w-5" />} title="Present" value={String(presentCount)} caption="Verified entries" />
-              <ActivitySummaryCard icon={<BarChart3 className="h-5 w-5" />} title="Coverage" value={`${attendance}%`} caption="Total progress" />
-            </div>
-          </div>
-        </div>
+              {users.length > 0 ? (
+                <DataTable data={users} columns={columns} />
+              ) : (
+                <div className="rounded-[24px] border border-white/8 bg-white/[0.03] px-6 py-16 text-center shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
+                  <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl border border-white/10 bg-black/20 text-fuchsia-400 shadow-[0_0_24px_rgba(217,70,239,0.08)]">
+                    <ShieldCheck className="h-8 w-8" />
+                  </div>
+                  <h3 className="text-xl font-semibold text-white">No matches found</h3>
+                  <p className="mt-2 text-sm text-zinc-500">Adjust your filters to see results.</p>
+                </div>
+              )}
+            </>
+          ) : (
+            <DataTable data={users} columns={columns} />
+          )}
+        </AnalyticsCard>
       </div>
 
       {/* Premium Toast Container */}

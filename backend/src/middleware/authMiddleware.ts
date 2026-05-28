@@ -21,7 +21,7 @@ export async function requireAuth(
   next: NextFunction
 ): Promise<void> {
   const header = req.headers.authorization;
-  console.log("[AuthMiddleware] Authorization header:", header);
+  console.log("[AuthMiddleware] Authorization header present:", !!header);
 
   if (!header?.startsWith("Bearer ")) {
     res.status(401).json({ success: false, message: "Unauthorised — no token provided" });

@@ -8,13 +8,54 @@ dotenv.config();
  * PRODUCTION-GRADE Google Sheet Sync Service
  * Optimized for Bandhilki registration flow.
  */
+/**
+ * Normalizes GOOGLE_PRIVATE_KEY from any Railway/env formatting case:
+ *   Case A: literal \n characters  (-----BEGIN PRIVATE KEY-----\nMII...)
+ *   Case B: real newlines already  (multiline string)
+ *   Case C: wrapping quotes present ("-----BEGIN PRIVATE KEY-----\n...")
+ *   Case D: mixed / double-escaped  (\\n)
+ * Returns a valid PEM string with real newlines, or null if input is empty.
+ */
+function normalizePrivateKey(raw: string | undefined): string | null {
+  if (!raw) return null;
+
+  let key = raw;
+
+  // Strip wrapping quotes added by some env dashboards (Railway, Heroku, etc.)
+  if ((key.startsWith('"') && key.endsWith('"')) ||
+      (key.startsWith("'") && key.endsWith("'"))) {
+    key = key.slice(1, -1);
+  }
+
+  // Collapse any double-escaped \\n → \n first (handles copy-paste artifacts)
+  key = key.replace(/\\\\n/g, "\\n");
+
+  // Now convert literal \n escape sequences → real newlines
+  // (No-op if real newlines already exist — real \n !== literal \n)
+  key = key.replace(/\\n/g, "\n");
+
+  // Final safety trim
+  key = key.trim();
+
+  return key || null;
+}
+
 export async function syncGoogleSheet() {
   const spreadsheetId = process.env.GOOGLE_SHEET_ID;
-  const clientEmail = process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL;
-  const privateKey = process.env.GOOGLE_PRIVATE_KEY?.replace(/\\n/g, "\n");
+  const clientEmail   = process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL;
+  const privateKey    = normalizePrivateKey(process.env.GOOGLE_PRIVATE_KEY);
+
 
   if (!spreadsheetId || !clientEmail || !privateKey) {
     throw new Error("Missing Google Sheets configuration in environment variables");
+  }
+
+  if (!privateKey.includes("-----BEGIN PRIVATE KEY-----") ||
+      !privateKey.includes("-----END PRIVATE KEY-----")) {
+    throw new Error(
+      "GOOGLE_PRIVATE_KEY is malformed: BEGIN/END markers missing. " +
+      "Check Railway env var formatting."
+    );
   }
 
   const auth = new google.auth.GoogleAuth({

@@ -79,6 +79,7 @@ export const verifyQr = async (req: Request, res: Response) => {
            scanned_by_name = $3,
            scanned_at = NOW()
        WHERE id = $1
+         AND deleted_at IS NULL
        RETURNING *`,
       [user.id as string, req.admin?.sub, req.admin?.name]
     );
@@ -154,6 +155,7 @@ export const verifyByPayload = async (req: Request, res: Response) => {
            scanned_by_name = $3,
            scanned_at = NOW() 
        WHERE id = $1 
+         AND deleted_at IS NULL
        RETURNING *`,
       [user.id as string, req.admin?.sub, req.admin?.name]
     );

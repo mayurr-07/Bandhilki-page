@@ -200,25 +200,35 @@ export async function importSelected(req: Request, res: Response): Promise<void>
           );
           created++;
         } else if (row.action === "upgrade") {
-          // Merge non-null profile fields using COALESCE
-          await client.query(
-            `UPDATE users SET 
-              status = 'selected',
-              city = COALESCE($1, city),
-              gender = COALESCE($2, gender),
-              address = COALESCE($3, address),
-              organization = COALESCE($4, organization),
-              age = COALESCE($5, age),
-              state = COALESCE($6, state),
-              pincode = COALESCE($7, pincode),
-              time_preference = COALESCE($8, time_preference),
-              tshirt_size = COALESCE($9, tshirt_size),
-              import_source = COALESCE($10, import_source),
-              imported_at = NOW()
-             WHERE email = $11 OR mobile = $12`,
-            [city, gender, address, organization, age, state, pincode, timePreference, tshirtSize, source || "csv_import", email, mobile]
+          // Server-side re-verify: ensure the record is not soft-deleted
+          // (client-side preview.action cannot be trusted unconditionally)
+          const recheck = await client.query(
+            `SELECT id, deleted_at FROM users WHERE email = $1 OR mobile = $2 LIMIT 1`,
+            [email, mobile]
           );
-          upgraded++;
+          if (recheck.rowCount === 0 || recheck.rows[0].deleted_at !== null) {
+            skipped++;
+          } else {
+            // Merge non-null profile fields using COALESCE
+            await client.query(
+              `UPDATE users SET 
+                status = 'selected',
+                city = COALESCE($1, city),
+                gender = COALESCE($2, gender),
+                address = COALESCE($3, address),
+                organization = COALESCE($4, organization),
+                age = COALESCE($5, age),
+                state = COALESCE($6, state),
+                pincode = COALESCE($7, pincode),
+                time_preference = COALESCE($8, time_preference),
+                tshirt_size = COALESCE($9, tshirt_size),
+                import_source = COALESCE($10, import_source),
+                imported_at = NOW()
+               WHERE email = $11 OR mobile = $12`,
+              [city, gender, address, organization, age, state, pincode, timePreference, tshirtSize, source || "csv_import", email, mobile]
+            );
+            upgraded++;
+          }
         }
       } catch (err: any) {
         console.error("DB Error:", err.message);

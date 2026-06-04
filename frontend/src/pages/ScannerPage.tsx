@@ -536,22 +536,36 @@ export function ScannerPage() {
       const rawValue = decodedText.trim();
       const now = Date.now();
 
+      let token = rawValue;
+      try {
+        const parsed = JSON.parse(rawValue);
+        if (
+          parsed &&
+          parsed.type === "BANDHILKI_ENTRY" &&
+          typeof parsed.token === "string"
+        ) {
+          token = parsed.token;
+        }
+      } catch {
+        // Legacy QR format
+      }
+
       // Cooldown / dedup
       if (
-        lastProcessedRef.current?.value === rawValue &&
+        lastProcessedRef.current?.value === token &&
         now - lastProcessedRef.current.time < cooldownRef.current
       ) {
         console.log("[SCANNER] Skipped — cooldown active for this QR");
         return;
       }
-      lastProcessedRef.current = { value: rawValue, time: now };
+      lastProcessedRef.current = { value: token, time: now };
 
       // Guard against parallel verify calls for the EXACT same QR
-      if (verifyingQrsRef.current.has(rawValue)) {
+      if (verifyingQrsRef.current.has(token)) {
         console.log("[SCANNER] Skipped — this QR is already in-flight");
         return;
       }
-      verifyingQrsRef.current.add(rawValue);
+      verifyingQrsRef.current.add(token);
 
       if (resetTimerRef.current) {
         window.clearTimeout(resetTimerRef.current);
@@ -560,7 +574,7 @@ export function ScannerPage() {
 
       try {
         // STEP 1: Check offlineScans (duplicate check)
-        const existingScan = await getOfflineScanByToken(rawValue);
+        const existingScan = await getOfflineScanByToken(token);
         if (existingScan) {
           setScannerState("duplicate");
           playScannerSound("error");
@@ -580,12 +594,12 @@ export function ScannerPage() {
             resetTimerRef.current = null;
           }, 1500);
 
-          verifyingQrsRef.current.delete(rawValue);
+          verifyingQrsRef.current.delete(token);
           return;
         }
 
         // STEP 2: Check attendees cache
-        let cachedAttendee = await getAttendeeByToken(rawValue);
+        let cachedAttendee = await getAttendeeByToken(token);
         if (!cachedAttendee) {
           // If offline and not in cache, we cannot verify! Reject.
           if (!navigator.onLine) {
@@ -598,7 +612,7 @@ export function ScannerPage() {
               resetTimerRef.current = null;
             }, 1500);
 
-            verifyingQrsRef.current.delete(rawValue);
+            verifyingQrsRef.current.delete(token);
             return;
           }
           // If online, bypass the local cache check and proceed to backend verification!
@@ -616,7 +630,7 @@ export function ScannerPage() {
               const auditScan = {
                 userId: String(rawUser.id),
                 attendeeName: String(rawUser.name),
-                qrToken: rawValue,
+                qrToken: token,
                 scanTime: String(rawUser.scan_time || new Date().toISOString()),
                 scannerUserId: admin.id,
                 scannerName: admin.name,
@@ -629,7 +643,7 @@ export function ScannerPage() {
               const localAttendee = {
                 id: String(rawUser.id),
                 name: String(rawUser.name),
-                qrToken: rawValue,
+                qrToken: token,
                 status: String(rawUser.status || "present"),
                 updatedAt: String(rawUser.updated_at || rawUser.created_at || new Date().toISOString())
               };
@@ -666,7 +680,7 @@ export function ScannerPage() {
             console.warn("[SCANNER] Online verification failed (network), falling back to offline validation:", err);
             // Fallback automatically to offline mode (STEP 4) if we have the cache
             if (cachedAttendee) {
-              await handleOfflineValidate(cachedAttendee, rawValue);
+              await handleOfflineValidate(cachedAttendee, token);
             } else {
               setScannerState("invalid");
               playScannerSound("error");
@@ -681,7 +695,7 @@ export function ScannerPage() {
         } else {
           // Offline validation (STEP 4)
           // Since we are offline, Step 2 guarantees cachedAttendee is not null here
-          await handleOfflineValidate(cachedAttendee!, rawValue);
+          await handleOfflineValidate(cachedAttendee!, token);
         }
       } catch (err) {
         console.error("[SCANNER] Core scan handler error:", err);
@@ -692,7 +706,7 @@ export function ScannerPage() {
           resetTimerRef.current = null;
         }, 1500);
       } finally {
-        verifyingQrsRef.current.delete(rawValue);
+        verifyingQrsRef.current.delete(token);
       }
     },
     [admin.id, admin.name, cooldownRef, setScannerState, playScannerSound, handleOfflineValidate]

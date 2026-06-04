@@ -14,7 +14,7 @@ import type {
   RegistrationSettings,
 } from "../types";
 
-const sampleUsers: BandhilkiUser[] = [
+/* const sampleUsers: BandhilkiUser[] = [
   {
     id: "usr-001",
     name: "Rahul Sharma",
@@ -200,7 +200,7 @@ const sampleUsers: BandhilkiUser[] = [
     emailSent: false,
     avatar: "HP",
   },
-];
+]; */
 
 const baseMetrics: MetricSummary = {
   totalRegistrations: 7000,
@@ -249,7 +249,7 @@ const defaultSettings: BandhilkiSettings = {
   },
 };
 
-const IS_DEV = typeof window !== "undefined" && window.location.hostname === "localhost";
+// const IS_DEV = typeof window !== "undefined" && window.location.hostname === "localhost";
 
 const getTimestamp = () =>
   new Date().toLocaleTimeString([], {
@@ -366,9 +366,10 @@ export const useBandhilkiStore = create<BandhilkiState>()(
         }));
         try {
           const res = await apiFetch<Record<string, unknown>>(`/users/${id}/generate-qr`, { method: "POST" });
-          if (res.data && res.data.user) {
+          const data = res.data;
+          if (data && data.user) {
             set((state) => ({
-              users: state.users.map((u) => (u.id === id ? mapApiUser(res.data.user as Record<string, unknown>) : u)),
+              users: state.users.map((u) => (u.id === id ? mapApiUser(data.user as Record<string, unknown>) : u)),
             }));
           }
         } catch (err) {
@@ -385,9 +386,10 @@ export const useBandhilkiStore = create<BandhilkiState>()(
         }));
         try {
           const res = await apiFetch<Record<string, unknown>>(`/users/${id}/send-email`, { method: "POST" });
-          if (res.data) {
+          const data = res.data;
+          if (data) {
             set((state) => ({
-              users: state.users.map((u) => (u.id === id ? mapApiUser(res.data as Record<string, unknown>) : u)),
+              users: state.users.map((u) => (u.id === id ? mapApiUser(data as Record<string, unknown>) : u)),
             }));
           }
         } catch (err) {

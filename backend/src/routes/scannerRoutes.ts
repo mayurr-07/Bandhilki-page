@@ -1,5 +1,12 @@
 import { Router } from "express";
-import { verifyQr, verifyByPayload, scannerStats, myScannerStats } from "../controllers/scannerController";
+import {
+  verifyQr,
+  verifyByPayload,
+  scannerStats,
+  myScannerStats,
+  offlineExport,
+  offlineSync,
+} from "../controllers/scannerController";
 
 const router = Router();
 
@@ -14,5 +21,11 @@ router.post("/verify-payload", verifyByPayload);
 
 // GET  /api/scanner/stats           — real-time attendance counts
 router.get("/stats", scannerStats);
+
+// GET  /api/scanner/offline-export   — export selected attendees for offline cache
+router.get("/offline-export", offlineExport);
+
+// POST /api/scanner/offline-sync     — sync offline scans back to backend
+router.post("/offline-sync", offlineSync);
 
 export default router;

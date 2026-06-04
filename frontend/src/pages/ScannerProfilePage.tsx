@@ -2,14 +2,34 @@ import { useEffect, useState } from "react";
 import { DashboardLayout } from "../layouts/DashboardLayout";
 import { useAuthStore } from "../store/useAuthStore";
 import { AnalyticsCard, PremiumButton, Loader } from "../components/BandhilkiUI";
-import { Mail, Shield, LogOut, CheckCircle2 } from "lucide-react";
+import { Mail, Shield, LogOut, CheckCircle2, Wifi, WifiOff, Database, RefreshCcw, User } from "lucide-react";
 import { apiFetch } from "../services/api";
+import { cn } from "../utils/cn";
+import { getPendingScans, getSyncMeta, getAttendeeStats } from "../services/offlineDb";
 
 export function ScannerProfilePage() {
   const admin = useAuthStore((state) => state.admin);
   const logout = useAuthStore((state) => state.logout);
   const [scanCount, setScanCount] = useState<number | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [isOnline, setIsOnline] = useState(() => navigator.onLine);
+  const [offlineStats, setOfflineStats] = useState<{
+    selectedCount: number;
+    presentCount: number;
+    totalCount: number;
+    pendingCount: number;
+    lastDownloadTime: string | null;
+    lastSyncTime: string | null;
+    syncVersion: number;
+  }>({
+    selectedCount: 0,
+    presentCount: 0,
+    totalCount: 0,
+    pendingCount: 0,
+    lastDownloadTime: null,
+    lastSyncTime: null,
+    syncVersion: 1,
+  });
 
   useEffect(() => {
     async function fetchStats() {
@@ -25,6 +45,42 @@ export function ScannerProfilePage() {
       }
     }
     void fetchStats();
+  }, []);
+
+  useEffect(() => {
+    const handleOnline = () => setIsOnline(true);
+    const handleOffline = () => setIsOnline(false);
+
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
+
+    async function loadOfflineStats() {
+      try {
+        const stats = await getAttendeeStats();
+        const pending = await getPendingScans();
+        const meta = await getSyncMeta();
+        setOfflineStats({
+          selectedCount: stats.selected,
+          presentCount: stats.present,
+          totalCount: stats.total,
+          pendingCount: pending.length,
+          lastDownloadTime: meta?.lastDownloadTime || null,
+          lastSyncTime: meta?.lastSyncTime || null,
+          syncVersion: meta?.syncVersion || 1,
+        });
+      } catch (err) {
+        console.error("Failed to load offline stats:", err);
+      }
+    }
+
+    void loadOfflineStats();
+    const interval = setInterval(loadOfflineStats, 5000);
+
+    return () => {
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
+      clearInterval(interval);
+    };
   }, []);
 
   if (!admin) return null;
@@ -95,16 +151,124 @@ export function ScannerProfilePage() {
           </div>
         </AnalyticsCard>
 
+        {/* Offline Status Panel */}
+        <AnalyticsCard title="Offline Status" subtitle="Local database diagnostics and synchronization state.">
+          <div className="space-y-4">
+            <div className="flex items-center justify-between rounded-2xl border border-white/8 bg-white/[0.02] p-4">
+              <div className="flex items-center gap-3">
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/[0.04] text-white">
+                  <User className="h-5 w-5 text-zinc-400" />
+                </div>
+                <div>
+                  <p className="text-xs text-zinc-500">Current Scanner</p>
+                  <p className="text-sm font-medium text-white">{admin.name}</p>
+                </div>
+              </div>
+              <span className="rounded-full bg-fuchsia-500/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-fuchsia-400 border border-fuchsia-500/20">
+                {admin.role}
+              </span>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="rounded-2xl border border-white/8 bg-white/[0.02] p-4">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs text-zinc-500">Connectivity</span>
+                  {isOnline ? (
+                    <span className="flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-xs font-semibold text-emerald-400 border border-emerald-500/20">
+                      <Wifi className="h-3 w-3" /> ONLINE
+                    </span>
+                  ) : (
+                    <span className="flex items-center gap-1.5 rounded-full bg-rose-500/10 px-2.5 py-0.5 text-xs font-semibold text-rose-400 border border-rose-500/20">
+                      <WifiOff className="h-3 w-3" /> OFFLINE
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              <div className="rounded-2xl border border-white/8 bg-white/[0.02] p-4">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs text-zinc-500">Selected Cached</span>
+                  <span className="font-semibold text-white">
+                    {offlineStats.selectedCount}
+                  </span>
+                </div>
+              </div>
+
+              <div className="rounded-2xl border border-white/8 bg-white/[0.02] p-4">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs text-zinc-500">Present Cached</span>
+                  <span className="font-semibold text-white">
+                    {offlineStats.presentCount}
+                  </span>
+                </div>
+              </div>
+
+              <div className="rounded-2xl border border-white/8 bg-white/[0.02] p-4">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs text-zinc-500">Total Cached</span>
+                  <span className="flex items-center gap-1.5 font-semibold text-white">
+                    <Database className="h-3.5 w-3.5 text-blue-400" />
+                    {offlineStats.totalCount}
+                  </span>
+                </div>
+              </div>
+
+              <div className="rounded-2xl border border-white/8 bg-white/[0.02] p-4">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs text-zinc-500">Pending Sync</span>
+                  <span className={cn(
+                    "flex items-center gap-1.5 font-semibold",
+                    offlineStats.pendingCount > 0 ? "text-amber-400" : "text-zinc-400"
+                  )}>
+                    <RefreshCcw className={cn("h-3.5 w-3.5", offlineStats.pendingCount > 0 && "animate-spin")} />
+                    {offlineStats.pendingCount}
+                  </span>
+                </div>
+              </div>
+
+              <div className="rounded-2xl border border-white/8 bg-white/[0.02] p-4">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs text-zinc-500">Sync Version</span>
+                  <span className="font-semibold text-white">
+                    v{offlineStats.syncVersion}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div className="space-y-2 rounded-2xl border border-white/8 bg-white/[0.02] p-4 text-xs">
+              <div className="flex justify-between">
+                <span className="text-zinc-500">Last Download</span>
+                <span className="font-medium text-zinc-300">
+                  {offlineStats.lastDownloadTime
+                    ? new Date(offlineStats.lastDownloadTime).toLocaleString()
+                    : "Never"}
+                </span>
+              </div>
+              <div className="flex justify-between border-t border-white/5 pt-2">
+                <span className="text-zinc-500">Last Sync</span>
+                <span className="font-medium text-zinc-300">
+                  {offlineStats.lastSyncTime
+                    ? new Date(offlineStats.lastSyncTime).toLocaleString()
+                    : "Never"}
+                </span>
+              </div>
+            </div>
+          </div>
+        </AnalyticsCard>
+
         {/* Session Management */}
-        <AnalyticsCard title="Security" subtitle="Manage your current session and access." className="lg:col-span-2">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <AnalyticsCard title="Security" subtitle="Manage your current session and access.">
+          <div className="flex flex-col gap-4">
             <div className="text-sm text-zinc-500">
               Your session will remain active for 7 days unless you manually log out.
             </div>
-            <PremiumButton variant="outline" onClick={() => logout()} className="border-rose-500/20 text-rose-300 hover:bg-rose-500/10">
-              <LogOut className="h-4 w-4" />
-              Logout Securely
-            </PremiumButton>
+            <div className="pt-2">
+              <PremiumButton variant="outline" onClick={() => logout()} className="w-full border-rose-500/20 text-rose-300 hover:bg-rose-500/10">
+                <LogOut className="h-4 w-4" />
+                Logout Securely
+              </PremiumButton>
+            </div>
           </div>
         </AnalyticsCard>
       </div>

@@ -1,5 +1,5 @@
 import { BrowserQRCodeReader, IScannerControls } from "@zxing/browser";
-import { motion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import {
   AlertTriangle,
   Camera,
@@ -17,6 +17,7 @@ import {
   AnalyticsCard,
   PremiumButton,
   StatusBadge,
+  Toast,
 } from "../components/BandhilkiUI";
 import { DashboardLayout } from "../layouts/DashboardLayout";
 import { useBandhilkiStore } from "../store/useBandhilkiStore";
@@ -24,6 +25,17 @@ import { apiFetch } from "../services/api";
 import type { ScannerState } from "../types";
 import { cn } from "../utils/cn";
 import { useAuthStore } from "../store/useAuthStore";
+import {
+  getAttendeeByToken,
+  getOfflineScanByToken,
+  saveOfflineScan,
+  getPendingScans,
+  markScansAsSynced,
+  getSyncMeta,
+  updateSyncMeta,
+  saveAttendees,
+  getAttendeeStats,
+} from "../services/offlineDb";
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 const SCANNER_ELEMENT_ID = "bandhilki-live-qr-reader";
@@ -115,6 +127,30 @@ export function ScannerPage() {
   const duplicateScanCooldown = useBandhilkiStore((s) => s.settings.scanner.duplicateScanCooldown);
   const { admin } = useAuthStore();
   if (!admin) return null; // Guard for safety, though RequireAuth should handle this
+
+  const [isOnline, setIsOnline] = useState(() => navigator.onLine);
+  const [isSyncing, setIsSyncing] = useState(false);
+  const [cachedStats, setCachedStats] = useState({ selected: 0, present: 0, total: 0 });
+  const [pendingCount, setPendingCount] = useState(0);
+  const [lastDownloadTime, setLastDownloadTime] = useState<string | null>(null);
+  const [lastSyncTime, setLastSyncTime] = useState<string | null>(null);
+
+  const [toast, setToast] = useState<{ message: string; type: "success" | "error" | "warning" } | null>(null);
+  const toastRef = useRef<number | null>(null);
+
+  const showToast = useCallback((message: string, type: "success" | "error" | "warning" = "success") => {
+    setToast({ message, type });
+    if (toastRef.current) window.clearTimeout(toastRef.current);
+    toastRef.current = window.setTimeout(() => setToast(null), 4000);
+  }, []);
+
+  const dismissToast = useCallback(() => {
+    setToast(null);
+    if (toastRef.current) {
+      window.clearTimeout(toastRef.current);
+      toastRef.current = null;
+    }
+  }, []);
 
   const navigate = useNavigate();
   const handleBack = () => {
@@ -341,17 +377,161 @@ export function ScannerPage() {
     }
   }, [stopScanner]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // ─── Core scan handler — backend authoritative ───────────────────────────
-  // NOTE: We use a ref-based pattern to avoid stale closures.
-  // The actual handler is defined here and synced to onScanSuccessRef,
-  // while startScanner passes a stable wrapper to Html5Qrcode.start().
+  // ─── Offline Synchronization & Cache Helper Functions ─────────────────────
+  const autoDownloadAttendees = useCallback(async () => {
+    if (navigator.onLine) {
+      try {
+        console.log("[OFFLINE] Downloading selected/present cache...");
+        const res = await apiFetch<Array<{ id: string; name: string; qrToken: string; status: string; updatedAt: string }>>(
+          "/scanner/offline-export"
+        );
+
+        if (res.success && res.data) {
+          await saveAttendees(res.data);
+          let selected = 0;
+          let present = 0;
+          for (const att of res.data) {
+            if (att.status === "selected") selected++;
+            else if (att.status === "present") present++;
+          }
+          const count = res.data.length;
+          await updateSyncMeta({
+            lastDownloadTime: new Date().toISOString(),
+            attendeeCount: count,
+            syncVersion: 1
+          });
+          setCachedStats({ selected, present, total: count });
+          setLastDownloadTime(new Date().toISOString());
+        }
+      } catch (err) {
+        console.error("[OFFLINE] Auto-download failed:", err);
+        const stats = await getAttendeeStats();
+        setCachedStats(stats);
+      }
+    } else {
+      const stats = await getAttendeeStats();
+      setCachedStats(stats);
+    }
+
+    const meta = await getSyncMeta();
+    if (meta) {
+      setLastDownloadTime(meta.lastDownloadTime);
+      setLastSyncTime(meta.lastSyncTime);
+    }
+  }, []);
+
+  const performSync = useCallback(async (showFeedback = true) => {
+    const pending = await getPendingScans();
+    if (pending.length === 0) {
+      if (showFeedback) showToast("No pending scans to sync", "success");
+      return;
+    }
+
+    setIsSyncing(true);
+    try {
+      const BATCH_SIZE = 50;
+      let syncedCount = 0;
+
+      for (let i = 0; i < pending.length; i += BATCH_SIZE) {
+        const batch = pending.slice(i, i + BATCH_SIZE);
+        const payload = batch.map((item) => ({
+          qrToken: item.qrToken,
+          scanTime: item.scanTime,
+          scannerUserId: item.scannerUserId,
+          scannerName: item.scannerName,
+        }));
+
+        const res = await apiFetch<Array<{ qrToken: string; success: boolean }>>(
+          "/scanner/offline-sync",
+          {
+            method: "POST",
+            body: JSON.stringify(payload),
+          }
+        );
+
+        if (res.success && res.data) {
+          const successTokens = res.data
+            .filter((item) => item.success)
+            .map((item) => item.qrToken);
+
+          if (successTokens.length > 0) {
+            await markScansAsSynced(successTokens);
+            syncedCount += successTokens.length;
+          }
+        } else {
+          throw new Error(res.message || "Sync failed");
+        }
+      }
+
+      await updateSyncMeta({ lastSyncTime: new Date().toISOString() });
+      
+      const remaining = await getPendingScans();
+      setPendingCount(remaining.length);
+
+      const meta = await getSyncMeta();
+      if (meta) {
+        setLastSyncTime(meta.lastSyncTime);
+      }
+
+      // Refresh attendee cache stats on successful sync
+      await autoDownloadAttendees();
+
+      if (syncedCount > 0 && showFeedback) {
+        showToast(`Synchronized ${syncedCount} scans successfully`, "success");
+      }
+    } catch (err) {
+      console.error("[OFFLINE SYNC FAILED]", err);
+      if (showFeedback) {
+        showToast("Synchronization failed — network unreachable", "error");
+      }
+    } finally {
+      setIsSyncing(false);
+    }
+  }, [showToast, autoDownloadAttendees]);
+
+  const handleOfflineValidate = useCallback(async (attendee: any, token: string) => {
+    const newScan = {
+      userId: attendee.id,
+      attendeeName: attendee.name,
+      qrToken: token,
+      scanTime: new Date().toISOString(),
+      scannerUserId: admin.id,
+      scannerName: admin.name,
+      syncStatus: "pending" as const
+    };
+
+    await saveOfflineScan(newScan);
+    
+    const pending = await getPendingScans();
+    setPendingCount(pending.length);
+
+    setScannerState("success");
+    playScannerSound("success");
+
+    const dummyUser = {
+      id: attendee.id,
+      name: attendee.name,
+      qrToken: token,
+      status: "present" as const,
+      scanTime: new Date(newScan.scanTime).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+      scannedByName: admin.name
+    };
+
+    useBandhilkiStore.setState((prev) => ({
+      users: prev.users.map((u) => (u.id === attendee.id ? { ...u, status: "present" } : u)),
+      lastScanned: dummyUser as any,
+    }));
+
+    resetTimerRef.current = window.setTimeout(() => {
+      setScannerState("ready");
+      resetTimerRef.current = null;
+    }, 1500);
+  }, [admin.id, admin.name, setScannerState, playScannerSound]);
+
+  // ─── Core scan handler — backend authoritative with offline fallbacks ───
   const onScanSuccess = useCallback(
     async (decodedText: string) => {
       console.log("[SCAN SUCCESS]", decodedText);
-      console.log("[SCAN] QR detected:", decodedText);
-      console.log("[SCAN] callback fired");
-      console.log("[SCAN RAW]", decodedText);
-
       const rawValue = decodedText.trim();
       const now = Date.now();
 
@@ -377,69 +557,105 @@ export function ScannerPage() {
         resetTimerRef.current = null;
       }
 
-
-
       try {
-        console.log("[SCANNER] Calling verifyQrPayload...");
-        console.log("[VERIFY] sending request");
-        console.log("[VERIFY] payload", rawValue);
-        const response = await verifyQrPayload(rawValue);
-        const { scannerState: state, message, user: rawUser } = response;
-
-        console.log("[SCANNER] Verify result — state:", state, "message:", message, "hasUser:", !!rawUser);
-
-        if (!state) {
-          console.error("[SCANNER] WARNING: scannerState is undefined/null in response!", response);
-        }
-
-
-
-        // Update scanner state for UI feedback
-        setScannerState(state ?? "invalid");
-
-        // Sound Feedback
-        if (state === "success") {
-          playScannerSound("success");
-        } else if (state === "invalid" || state === "duplicate") {
+        // STEP 1: Check offlineScans (duplicate check)
+        const existingScan = await getOfflineScanByToken(rawValue);
+        if (existingScan) {
+          setScannerState("duplicate");
           playScannerSound("error");
+
+          const dummyUser = {
+            id: existingScan.userId,
+            name: existingScan.attendeeName,
+            qrToken: existingScan.qrToken,
+            scanTime: new Date(existingScan.scanTime).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+            scannedByName: existingScan.scannerName,
+            status: "present" as const,
+          };
+          useBandhilkiStore.setState({ lastScanned: dummyUser as any });
+
+          resetTimerRef.current = window.setTimeout(() => {
+            setScannerState("ready");
+            resetTimerRef.current = null;
+          }, 1500);
+
+          verifyingQrsRef.current.delete(rawValue);
+          return;
         }
 
-        // If success or duplicate — sync the attendee details into the store
-        if ((state === "success" || state === "duplicate") && rawUser) {
-          console.log("[SCANNER] Syncing attendee data to store:", (rawUser as any).name);
-          useBandhilkiStore.setState((prev) => ({
-            users: state === "success"
-              ? prev.users.map((u) => (u.id === (rawUser as any).id ? { ...u, status: "present" } : u))
-              : prev.users,
-            lastScanned: rawUser as any,
-          }));
-        } else if (state === "invalid") {
-          console.log("[SCANNER] Invalid QR — clearing previous attendee data");
+        // STEP 2: Check attendees cache
+        const cachedAttendee = await getAttendeeByToken(rawValue);
+        if (!cachedAttendee) {
+          setScannerState("invalid");
+          playScannerSound("error");
           useBandhilkiStore.setState({ lastScanned: null });
+
+          resetTimerRef.current = window.setTimeout(() => {
+            setScannerState("ready");
+            resetTimerRef.current = null;
+          }, 1500);
+
+          verifyingQrsRef.current.delete(rawValue);
+          return;
         }
 
-        // Event-optimised auto-reset timings
-        const delayMap: Record<ScannerState, number> = {
-          success: 1500,
-          duplicate: 1000,
-          invalid: 1500,
-          ready: 3000
-        };
-        const delay = delayMap[state ?? "ready"] || 1500;
+        // STEP 3: If online, execute server verification
+        if (navigator.onLine) {
+          try {
+            console.log("[SCANNER] Online verification for:", rawValue);
+            const response = await verifyQrPayload(rawValue);
+            const { scannerState: state, user: rawUser } = response;
 
-        resetTimerRef.current = window.setTimeout(() => {
-          setScannerState("ready");
-          resetTimerRef.current = null;
-        }, delay);
+            if (state === "success" && rawUser) {
+              // Store local audit record (Phase 6)
+              const auditScan = {
+                userId: String(rawUser.id),
+                attendeeName: String(rawUser.name),
+                qrToken: rawValue,
+                scanTime: String(rawUser.scan_time || new Date().toISOString()),
+                scannerUserId: admin.id,
+                scannerName: admin.name,
+                syncStatus: "synced" as const,
+                syncedAt: new Date().toISOString()
+              };
+              await saveOfflineScan(auditScan);
 
-        verifyingQrsRef.current.delete(rawValue);
+              setScannerState("success");
+              playScannerSound("success");
+
+              // Sync attendee details into the store
+              useBandhilkiStore.setState((prev) => ({
+                users: prev.users.map((u) => (u.id === rawUser.id ? { ...u, status: "present" } : u)),
+                lastScanned: rawUser as any,
+              }));
+            } else {
+              setScannerState(state || "invalid");
+              playScannerSound("error");
+              if (rawUser) {
+                useBandhilkiStore.setState({ lastScanned: rawUser as any });
+              } else {
+                useBandhilkiStore.setState({ lastScanned: null });
+              }
+            }
+
+            resetTimerRef.current = window.setTimeout(() => {
+              setScannerState("ready");
+              resetTimerRef.current = null;
+            }, 1500);
+
+          } catch (err) {
+            console.warn("[SCANNER] Online verification failed (network), falling back to offline validation:", err);
+            // Fallback automatically to offline mode (STEP 4)
+            await handleOfflineValidate(cachedAttendee, rawValue);
+          }
+        } else {
+          // Offline validation (STEP 4)
+          await handleOfflineValidate(cachedAttendee, rawValue);
+        }
       } catch (err) {
-        console.error("[SCANNER] Verify error:", err);
-        console.error("[VERIFY ERROR]", err);
+        console.error("[SCANNER] Core scan handler error:", err);
         setScannerState("invalid");
         playScannerSound("error");
-
-        // Error reset timer
         resetTimerRef.current = window.setTimeout(() => {
           setScannerState("ready");
           resetTimerRef.current = null;
@@ -448,7 +664,7 @@ export function ScannerPage() {
         verifyingQrsRef.current.delete(rawValue);
       }
     },
-    [setScannerState, playScannerSound] // removed allUsers/setUsers — using direct store access instead
+    [admin.id, admin.name, cooldownRef, setScannerState, playScannerSound, handleOfflineValidate]
   );
 
   // Keep the ref in sync so the stable callback wrapper always calls the latest handler
@@ -482,6 +698,42 @@ export function ScannerPage() {
       if (resetTimerRef.current) window.clearTimeout(resetTimerRef.current);
     };
   }, [startScanner, stopScanner, setScannerState]);
+
+  // ─── Offline Synchronization & Cache Lifecycle ─────────────────────────────
+  useEffect(() => {
+    const handleOnline = () => {
+      setIsOnline(true);
+      console.log("[OFFLINE] Connection restored, auto-syncing...");
+      void performSync(true);
+    };
+    const handleOffline = () => {
+      setIsOnline(false);
+      console.log("[OFFLINE] Connection lost");
+    };
+
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
+
+    const initializeOfflineCache = async () => {
+      const stats = await getAttendeeStats();
+      setCachedStats(stats);
+      const pending = await getPendingScans();
+      setPendingCount(pending.length);
+
+      await autoDownloadAttendees();
+
+      if (pending.length > 0 && navigator.onLine) {
+        void performSync(true);
+      }
+    };
+
+    void initializeOfflineCache();
+
+    return () => {
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
+    };
+  }, [performSync, autoDownloadAttendees]);
 
   // ─── Memoised UI copy ────────────────────────────────────────────────────
   const statusCopy = useMemo(() => {
@@ -585,6 +837,21 @@ export function ScannerPage() {
 
         {/* Bottom bar: HUD & Helper */}
         <div className="flex flex-col gap-3 pointer-events-auto">
+          <div className="pointer-events-auto">
+            <OfflineStatusBar
+              isOnline={isOnline}
+              isSyncing={isSyncing}
+              selectedCached={cachedStats.selected}
+              presentCached={cachedStats.present}
+              totalCached={cachedStats.total}
+              pendingCount={pendingCount}
+              lastDownloadTime={lastDownloadTime}
+              lastSyncTime={lastSyncTime}
+              onSyncNow={() => void performSync(true)}
+              scannerName={admin.name}
+            />
+          </div>
+
           <motion.div
             key={`${scannerState}-${cameraStatus}`}
             initial={{ opacity: 0, y: 12 }}
@@ -636,6 +903,19 @@ export function ScannerPage() {
       `}</style>
 
       <div className="flex flex-col gap-5 max-w-5xl mx-auto">
+        <OfflineStatusBar
+          isOnline={isOnline}
+          isSyncing={isSyncing}
+          selectedCached={cachedStats.selected}
+          presentCached={cachedStats.present}
+          totalCached={cachedStats.total}
+          pendingCount={pendingCount}
+          lastDownloadTime={lastDownloadTime}
+          lastSyncTime={lastSyncTime}
+          onSyncNow={() => void performSync(true)}
+          scannerName={admin.name}
+        />
+
         <AnalyticsCard title="Live Scanner" subtitle="Event Mode: Backend-verified token entry." className="w-full">
           <div className="flex flex-col gap-6">
             <div className="scanner-frame relative isolate h-[500px] md:h-[450px] lg:h-[600px] w-full overflow-hidden md:overflow-visible rounded-[32px] md:rounded-none border border-rose-500/30 bg-black md:bg-transparent shadow-[0_0_60px_rgba(244,63,94,0.18)]">
@@ -707,8 +987,117 @@ export function ScannerPage() {
     </DashboardLayout>
   );
 
-  return isMobile ? MobileUI : DesktopUI;
+  return (
+    <>
+      {isMobile ? MobileUI : DesktopUI}
+      <AnimatePresence>
+        {toast && (
+          <div className="fixed bottom-6 right-6 z-50 max-w-sm">
+            <Toast message={toast.message} type={toast.type} onDismiss={dismissToast} />
+          </div>
+        )}
+      </AnimatePresence>
+    </>
+  );
+}
+
+function OfflineStatusBar({
+  isOnline,
+  isSyncing,
+  selectedCached,
+  presentCached,
+  totalCached,
+  pendingCount,
+  lastDownloadTime,
+  lastSyncTime,
+  onSyncNow,
+  scannerName,
+}: {
+  isOnline: boolean;
+  isSyncing: boolean;
+  selectedCached: number;
+  presentCached: number;
+  totalCached: number;
+  pendingCount: number;
+  lastDownloadTime: string | null;
+  lastSyncTime: string | null;
+  onSyncNow: () => void;
+  scannerName: string;
+}) {
+  const getIndicatorColor = () => {
+    if (isSyncing) return "bg-amber-500 shadow-[0_0_8px_rgba(245,158,11,0.5)]";
+    if (isOnline) return "bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.5)]";
+    return "bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.5)]";
+  };
+
+  const getBorderColor = () => {
+    if (isSyncing) return "border-amber-500/20 bg-amber-500/5";
+    if (isOnline) return "border-emerald-500/20 bg-emerald-500/5";
+    return "border-rose-500/20 bg-rose-500/5";
+  };
+
+  const formatTime = (timeStr: string | null) => {
+    if (!timeStr) return "Never";
+    return new Date(timeStr).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  };
+
+  return (
+    <div
+      className={cn(
+        "rounded-[24px] border p-4 flex flex-col md:flex-row md:items-center justify-between gap-4 transition-all duration-300 pointer-events-auto",
+        getBorderColor()
+      )}
+    >
+      <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+        <div className="flex items-center gap-2">
+          <span className="relative flex h-2.5 w-2.5">
+            {isOnline && (
+              <span className={cn(
+                "absolute inline-flex h-full w-full rounded-full opacity-75 animate-ping",
+                isSyncing ? "bg-amber-400" : "bg-emerald-400"
+              )} />
+            )}
+            <span className={cn("relative inline-flex h-2.5 w-2.5 rounded-full", getIndicatorColor())} />
+          </span>
+          <span className="font-bold text-xs uppercase tracking-wider text-white">
+            {isSyncing ? "SYNCING MODE" : isOnline ? "ONLINE MODE" : "OFFLINE MODE"}
+          </span>
+        </div>
+        <span className="text-zinc-700 hidden sm:inline">|</span>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-zinc-400">
+          <span>Selected Cached: <strong className="text-white">{selectedCached}</strong></span>
+          <span>•</span>
+          <span>Present Cached: <strong className="text-white">{presentCached}</strong></span>
+          <span>•</span>
+          <span>Total Cached: <strong className="text-white">{totalCached}</strong></span>
+          <span>•</span>
+          <span>Pending Sync: <strong className={cn(pendingCount > 0 ? "text-rose-300" : "text-zinc-400")}>{pendingCount}</strong></span>
+          <span>•</span>
+          <span>Last Download: <strong className="text-white">{formatTime(lastDownloadTime)}</strong></span>
+          <span>•</span>
+          <span>Last Sync: <strong className="text-white">{formatTime(lastSyncTime)}</strong></span>
+        </div>
+      </div>
+
+      <div className="flex items-center justify-between md:justify-end gap-4">
+        <span className="text-[10px] text-zinc-500 font-bold uppercase tracking-wider hidden lg:inline">
+          Scanner: {scannerName}
+        </span>
+        <PremiumButton
+          variant="outline"
+          size="sm"
+          className="h-9 px-4 text-xs font-semibold"
+          onClick={onSyncNow}
+          disabled={isSyncing || pendingCount === 0}
+        >
+          <RefreshCcw className={cn("h-3 w-3", isSyncing && "animate-spin")} />
+          Sync Now
+        </PremiumButton>
+      </div>
+    </div>
+  );
 }
 
 // Keep unused import happy — Download is used in SelectedPage QR modal
 export { Download };
+

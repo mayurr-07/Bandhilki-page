@@ -21,6 +21,7 @@ const API_BASE =
 export function PresentPage() {
   const allUsers = useBandhilkiStore((state) => state.users);
   const token = useAuthStore((state) => state.token);
+  const admin = useAuthStore((state) => state.admin);
 
   // States
   const [isExportingPdf, setIsExportingPdf] = useState(false);
@@ -128,28 +129,40 @@ export function PresentPage() {
   }, [token, isExportingExcel, showToast]);
 
   const columns = useMemo<ColumnDef<BandhilkiUser>[]>(
-    () => [
-      { accessorKey: "name", header: "Name", cell: ({ row }) => <AvatarCell user={row.original} /> },
-      { accessorKey: "mobile", header: "Mobile" },
-      { accessorKey: "city", header: "City" },
-      { accessorKey: "email", header: "Email" },
-      { accessorKey: "scannedByName", header: "Scanned By", cell: ({ row }) => <span className="font-medium text-white/80">{row.original.scannedByName ?? "—"}</span> },
-      { 
-        accessorKey: "scanTime", 
-        header: "Time", 
-        cell: ({ row }) => (
-          <div className="flex flex-col">
-            <span className="text-white font-medium">{row.original.scanTime ?? "—"}</span>
-            {row.original.scannedAt && (
-              <span className="text-[10px] text-zinc-500 uppercase">
-                {new Date(row.original.scannedAt).toLocaleDateString()}
-              </span>
-            )}
-          </div>
-        ) 
-      },
-    ],
-    []
+    () => {
+      const base: ColumnDef<BandhilkiUser>[] = [
+        { accessorKey: "name", header: "Name", cell: ({ row }) => <AvatarCell user={row.original} /> }
+      ];
+
+      if (admin?.role === "admin") {
+        base.push(
+          { accessorKey: "mobile", header: "Mobile" },
+          { accessorKey: "city", header: "City" },
+          { accessorKey: "email", header: "Email" }
+        );
+      }
+
+      base.push(
+        { accessorKey: "scannedByName", header: "Scanned By", cell: ({ row }) => <span className="font-medium text-white/80">{row.original.scannedByName ?? "—"}</span> },
+        { 
+          accessorKey: "scanTime", 
+          header: "Time", 
+          cell: ({ row }) => (
+            <div className="flex flex-col">
+              <span className="text-white font-medium">{row.original.scanTime ?? "—"}</span>
+              {row.original.scannedAt && (
+                <span className="text-[10px] text-zinc-500 uppercase">
+                  {new Date(row.original.scannedAt).toLocaleDateString()}
+                </span>
+              )}
+            </div>
+          ) 
+        }
+      );
+
+      return base;
+    },
+    [admin?.role]
   );
 
   return (
@@ -172,25 +185,29 @@ export function PresentPage() {
               </span>
               Present Count: {presentCount}
             </span>
-            <PremiumButton 
-              size="sm" 
-              variant="outline" 
-              onClick={handleExportPdf}
-              disabled={isExportingPdf || isExportingExcel}
-              className="border-white/10 bg-white/5 text-zinc-200"
-            >
-              <Download className="h-3.5 w-3.5" />
-              {isExportingPdf ? "Generating PDF..." : "Export PDF"}
-            </PremiumButton>
-            <PremiumButton 
-              size="sm" 
-              variant="secondary" 
-              onClick={handleExportExcel}
-              disabled={isExportingPdf || isExportingExcel}
-            >
-              <Download className="h-3.5 w-3.5" />
-              {isExportingExcel ? "Generating Excel..." : "Export Excel"}
-            </PremiumButton>
+            {admin?.role === "admin" && (
+              <>
+                <PremiumButton 
+                  size="sm" 
+                  variant="outline" 
+                  onClick={handleExportPdf}
+                  disabled={isExportingPdf || isExportingExcel}
+                  className="border-white/10 bg-white/5 text-zinc-200"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  {isExportingPdf ? "Generating PDF..." : "Export PDF"}
+                </PremiumButton>
+                <PremiumButton 
+                  size="sm" 
+                  variant="secondary" 
+                  onClick={handleExportExcel}
+                  disabled={isExportingPdf || isExportingExcel}
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  {isExportingExcel ? "Generating Excel..." : "Export Excel"}
+                </PremiumButton>
+              </>
+            )}
           </div>
         </div>
 

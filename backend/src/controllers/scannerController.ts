@@ -202,3 +202,121 @@ export const myScannerStats = async (req: Request, res: Response) => {
     fail(res, 500, error instanceof Error ? error.message : "Unknown error");
   }
 };
+
+// ─── GET /api/scanner/offline-export ─────────────────────────────────────────
+export const offlineExport = async (_req: Request, res: Response) => {
+  try {
+    const result = await db.query(
+      `SELECT id, name, qr_token, status, created_at
+       FROM users
+       WHERE status IN ('selected', 'present')
+         AND deleted_at IS NULL`
+    );
+
+    const mapped = result.rows.map((row: any) => ({
+      id: row.id,
+      name: row.name,
+      qrToken: row.qr_token,
+      status: row.status,
+      updatedAt: row.created_at,
+    }));
+
+    return ok(res, mapped);
+  } catch (error) {
+    console.error("[OFFLINE_EXPORT_ERROR]", error);
+    return fail(res, 500, error instanceof Error ? error.message : "Unknown error");
+  }
+};
+
+// ─── POST /api/scanner/offline-sync ──────────────────────────────────────────
+export const offlineSync = async (req: Request, res: Response) => {
+  const scans = req.body;
+  if (!Array.isArray(scans)) {
+    return fail(res, 400, "Body must be an array of offline scans");
+  }
+
+  const results = [];
+  try {
+    for (const scan of scans) {
+      const { qrToken, scanTime, scannerUserId, scannerName } = scan;
+      if (!qrToken) continue;
+
+      // 1. Look up attendee by token
+      const lookup = await db.query(
+        `SELECT id, status, deleted_at FROM users WHERE qr_token = $1 LIMIT 1`,
+        [qrToken]
+      );
+
+      if (lookup.rowCount === 0) {
+        results.push({
+          qrToken,
+          success: false,
+          status: "REJECTED",
+          message: "Attendee not found",
+        });
+        continue;
+      }
+
+      const attendee = lookup.rows[0];
+
+      // CASE 4: deleted_at IS NOT NULL -> reject
+      if (attendee.deleted_at !== null) {
+        results.push({
+          qrToken,
+          success: false,
+          status: "REJECTED",
+          message: "Attendee is deleted",
+        });
+        continue;
+      }
+
+      // CASE 3: status = waiting OR registration -> reject
+      if (attendee.status === "waiting" || attendee.status === "registration") {
+        results.push({
+          qrToken,
+          success: false,
+          status: "REJECTED",
+          message: `Attendee status '${attendee.status}' is not authorized`,
+        });
+        continue;
+      }
+
+      // CASE 2: status = present -> return DUPLICATE_ALREADY_SYNCED
+      if (attendee.status === "present") {
+        results.push({
+          qrToken,
+          success: true,
+          status: "DUPLICATE_ALREADY_SYNCED",
+          message: "Already marked present",
+        });
+        continue;
+      }
+
+      // CASE 1: status = selected -> mark present
+      if (attendee.status === "selected") {
+        await db.query(
+          `UPDATE users
+           SET status = 'present',
+               scan_time = $2,
+               scanned_by_user_id = $3,
+               scanned_by_name = $4,
+               scanned_at = NOW()
+           WHERE id = $1`,
+          [attendee.id, scanTime || new Date(), scannerUserId, scannerName]
+        );
+
+        results.push({
+          qrToken,
+          success: true,
+          status: "SUCCESS",
+          message: "Marked present",
+        });
+      }
+    }
+
+    return ok(res, results, "Sync completed successfully");
+  } catch (error) {
+    console.error("[OFFLINE_SYNC_ERROR]", error);
+    return fail(res, 500, error instanceof Error ? error.message : "Unknown error");
+  }
+};

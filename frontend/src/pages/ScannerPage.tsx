@@ -35,6 +35,7 @@ import {
   updateSyncMeta,
   saveAttendees,
   getAttendeeStats,
+  saveSingleAttendee,
 } from "../services/offlineDb";
 
 // ─── Constants ────────────────────────────────────────────────────────────────
@@ -584,19 +585,23 @@ export function ScannerPage() {
         }
 
         // STEP 2: Check attendees cache
-        const cachedAttendee = await getAttendeeByToken(rawValue);
+        let cachedAttendee = await getAttendeeByToken(rawValue);
         if (!cachedAttendee) {
-          setScannerState("invalid");
-          playScannerSound("error");
-          useBandhilkiStore.setState({ lastScanned: null });
+          // If offline and not in cache, we cannot verify! Reject.
+          if (!navigator.onLine) {
+            setScannerState("invalid");
+            playScannerSound("error");
+            useBandhilkiStore.setState({ lastScanned: null });
 
-          resetTimerRef.current = window.setTimeout(() => {
-            setScannerState("ready");
-            resetTimerRef.current = null;
-          }, 1500);
+            resetTimerRef.current = window.setTimeout(() => {
+              setScannerState("ready");
+              resetTimerRef.current = null;
+            }, 1500);
 
-          verifyingQrsRef.current.delete(rawValue);
-          return;
+            verifyingQrsRef.current.delete(rawValue);
+            return;
+          }
+          // If online, bypass the local cache check and proceed to backend verification!
         }
 
         // STEP 3: If online, execute server verification
@@ -619,6 +624,20 @@ export function ScannerPage() {
                 syncedAt: new Date().toISOString()
               };
               await saveOfflineScan(auditScan);
+
+              // Cache the attendee locally (Fallback Fix)
+              const localAttendee = {
+                id: String(rawUser.id),
+                name: String(rawUser.name),
+                qrToken: rawValue,
+                status: String(rawUser.status || "present"),
+                updatedAt: String(rawUser.updated_at || rawUser.created_at || new Date().toISOString())
+              };
+              await saveSingleAttendee(localAttendee);
+
+              // Refresh attendee cache stats so total/present counts increment
+              const stats = await getAttendeeStats();
+              setCachedStats(stats);
 
               setScannerState("success");
               playScannerSound("success");
@@ -645,12 +664,24 @@ export function ScannerPage() {
 
           } catch (err) {
             console.warn("[SCANNER] Online verification failed (network), falling back to offline validation:", err);
-            // Fallback automatically to offline mode (STEP 4)
-            await handleOfflineValidate(cachedAttendee, rawValue);
+            // Fallback automatically to offline mode (STEP 4) if we have the cache
+            if (cachedAttendee) {
+              await handleOfflineValidate(cachedAttendee, rawValue);
+            } else {
+              setScannerState("invalid");
+              playScannerSound("error");
+              useBandhilkiStore.setState({ lastScanned: null });
+
+              resetTimerRef.current = window.setTimeout(() => {
+                setScannerState("ready");
+                resetTimerRef.current = null;
+              }, 1500);
+            }
           }
         } else {
           // Offline validation (STEP 4)
-          await handleOfflineValidate(cachedAttendee, rawValue);
+          // Since we are offline, Step 2 guarantees cachedAttendee is not null here
+          await handleOfflineValidate(cachedAttendee!, rawValue);
         }
       } catch (err) {
         console.error("[SCANNER] Core scan handler error:", err);

@@ -236,3 +236,16 @@ export async function updateSyncMeta(meta: Partial<SyncMeta>): Promise<void> {
     request.onerror = () => reject(request.error);
   });
 }
+
+export async function saveSingleAttendee(attendee: OfflineAttendee): Promise<void> {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction("attendees", "readwrite");
+    const store = transaction.objectStore("attendees");
+    const request = store.put(attendee);
+
+    request.onsuccess = () => resolve();
+    request.onerror = () => reject(request.error);
+  });
+}
+

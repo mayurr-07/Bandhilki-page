@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { syncGoogleSheet } from "../services/googleSheetSync";
+import { syncGoogleEmergencySheet } from "../services/googleEmergencySync";
 import { autoSyncStatus } from "../services/googleAutoSync";
 
 const router = Router();
@@ -11,10 +12,23 @@ const router = Router();
 router.post("/google", async (_req, res) => {
   try {
     const stats = await syncGoogleSheet();
+    let emergencyStats = null;
+
+    if (process.env.EMERGENCY_GOOGLE_SHEET_ID) {
+      try {
+        emergencyStats = await syncGoogleEmergencySheet();
+      } catch (err: any) {
+        console.error("[ROUTE] Emergency Sync Error:", err);
+      }
+    }
+
     res.json({
       success: true,
       message: stats.message || "Sync completed",
-      data: stats
+      data: {
+        ...stats,
+        emergency: emergencyStats
+      }
     });
   } catch (error: any) {
     console.error("[ROUTE] Sync Error:", error);

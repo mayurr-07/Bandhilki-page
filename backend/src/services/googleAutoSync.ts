@@ -1,4 +1,5 @@
 import { syncGoogleSheet } from "./googleSheetSync";
+import { syncGoogleEmergencySheet } from "./googleEmergencySync";
 
 /**
  * PRODUCTION-GRADE Google Auto Sync Service
@@ -11,6 +12,13 @@ interface SyncStatus {
   lastImported: number;
   error: string | null;
   configValid: boolean;
+  
+  // Emergency sync status
+  emergencyLastSync: string | null;
+  emergencyLastImported: number;
+  emergencyLastUpdated: number;
+  emergencyError: string | null;
+  emergencyConfigValid: boolean;
 }
 
 export let autoSyncStatus: SyncStatus = {
@@ -19,6 +27,12 @@ export let autoSyncStatus: SyncStatus = {
   lastImported: 0,
   error: null,
   configValid: false,
+
+  emergencyLastSync: null,
+  emergencyLastImported: 0,
+  emergencyLastUpdated: 0,
+  emergencyError: null,
+  emergencyConfigValid: false,
 };
 
 let isSyncing = false;
@@ -39,6 +53,11 @@ export function startGoogleAutoSync() {
   autoSyncStatus.configValid = true;
   autoSyncStatus.isRunning = true;
   autoSyncStatus.error = null;
+  
+  // Emergency sheet config validation
+  const emergencySheetId = process.env.EMERGENCY_GOOGLE_SHEET_ID;
+  autoSyncStatus.emergencyConfigValid = !!emergencySheetId;
+
   console.log("[AUTO_SYNC] starting (interval: 15s)...");
 
   // Initial run
@@ -57,6 +76,7 @@ async function runSync() {
   isSyncing = true;
   console.log("[AUTO_SYNC] running...");
 
+  // 1. Run Main Sheet Sync
   try {
     const result = await syncGoogleSheet();
     autoSyncStatus.lastSync = new Date().toISOString();
@@ -71,6 +91,30 @@ async function runSync() {
   } catch (err: any) {
     console.error("[AUTO_SYNC_ERROR]", err.message);
     autoSyncStatus.error = err.message;
+  }
+
+  // 2. Run Emergency Sheet Sync
+  try {
+    const emergencySheetId = process.env.EMERGENCY_GOOGLE_SHEET_ID;
+    if (emergencySheetId) {
+      console.log("[AUTO_SYNC] running emergency sync...");
+      const result = await syncGoogleEmergencySheet();
+      autoSyncStatus.emergencyLastSync = new Date().toISOString();
+      autoSyncStatus.emergencyLastImported = result.imported;
+      autoSyncStatus.emergencyLastUpdated = result.updated;
+      autoSyncStatus.emergencyError = null;
+
+      if (result.imported > 0 || result.updated > 0) {
+        console.log(`[AUTO_SYNC_EMERGENCY] success | imported: ${result.imported} | updated: ${result.updated} | failed: ${result.failed}`);
+      } else {
+        console.log("[AUTO_SYNC_EMERGENCY] no new emergency registrations");
+      }
+    } else {
+      autoSyncStatus.emergencyConfigValid = false;
+    }
+  } catch (err: any) {
+    console.error("[AUTO_SYNC_EMERGENCY_ERROR]", err.message);
+    autoSyncStatus.emergencyError = err.message;
   } finally {
     isSyncing = false;
   }
@@ -83,3 +127,4 @@ export function stopGoogleAutoSync() {
   }
   autoSyncStatus.isRunning = false;
 }
+

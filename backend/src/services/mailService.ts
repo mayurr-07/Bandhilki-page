@@ -1,5 +1,7 @@
 import * as Brevo from "@getbrevo/brevo";
 import PDFDocument from "pdfkit";
+import * as path from "path";
+import * as fs from "fs";
 
 // ─── Brevo API Client Initialization ──────────────────────────────────────────
 const apiInstance = new Brevo.TransactionalEmailsApi();
@@ -420,7 +422,7 @@ function buildInviteText(name: string, qrToken: string): string {
 }
 
 // ─── Build PDF buffer ─────────────────────────────────────────────────────────
-function buildPdfAttachment(name: string, qrToken: string, qrBuffer: Buffer): Promise<Buffer> {
+export function buildPdfAttachment(name: string, qrToken: string, qrBuffer: Buffer): Promise<Buffer> {
   const eventName = process.env.EVENT_NAME || "Bandhilki Event";
   const eventDate = process.env.EVENT_DATE || "22 May 2026";
   const eventVenue = process.env.EVENT_VENUE || "Mumbai";
@@ -432,21 +434,91 @@ function buildPdfAttachment(name: string, qrToken: string, qrBuffer: Buffer): Pr
       doc.on("data", (chunk) => chunks.push(chunk));
       doc.on("end", () => resolve(Buffer.concat(chunks)));
 
-      doc.fontSize(24).font("Helvetica-Bold").text(`${eventName} - VIP Entry Pass`, { align: "center" });
+      // Resolve Poppins font path dynamically to work in both dev (ts-node) and prod (dist/node)
+      const fontRegularPath = fs.existsSync(path.resolve(__dirname, "../fonts/Poppins-Regular.ttf"))
+        ? path.resolve(__dirname, "../fonts/Poppins-Regular.ttf")
+        : path.resolve(__dirname, "../../src/fonts/Poppins-Regular.ttf");
+
+      const fontBoldPath = fs.existsSync(path.resolve(__dirname, "../fonts/Poppins-Bold.ttf"))
+        ? path.resolve(__dirname, "../fonts/Poppins-Bold.ttf")
+        : path.resolve(__dirname, "../../src/fonts/Poppins-Bold.ttf");
+
+      // Register fonts
+      doc.registerFont("Poppins", fontRegularPath);
+      doc.registerFont("Poppins-Bold", fontBoldPath);
+
+      // Title & Header (Elegant Premium design)
+      doc.font("Poppins-Bold").fontSize(22).fillColor("#111111").text(eventName, { align: "center" });
+      doc.font("Poppins-Bold").fontSize(10).fillColor("#C5A880").text("VIP ENTRY PASS", { align: "center" });
       doc.moveDown(1.5);
       
-      doc.fontSize(14).font("Helvetica-Bold").text(`Attendee: ${name}`, { align: "center" });
-      doc.fontSize(11).font("Helvetica").text(`Venue: ${eventVenue} | Date: ${eventDate}`, { align: "center" });
-      doc.fontSize(9).fillColor("#777777").text(`Security Passphrase: ${qrToken}`, { align: "center" });
-      doc.moveDown(1.5);
+      // Attendee details
+      doc.font("Poppins-Bold").fontSize(14).fillColor("#111111").text(`Attendee: ${name}`, { align: "center" });
+      doc.font("Poppins").fontSize(10).fillColor("#666666").text(`Venue: ${eventVenue}  |  Date: ${eventDate}`, { align: "center" });
+      doc.moveDown(1.8);
 
       // Center the QR code
-      const qrSize = 250;
+      const qrSize = 220;
       const x = (doc.page.width - qrSize) / 2;
       doc.image(qrBuffer, x, doc.y, { width: qrSize, height: qrSize });
-      doc.moveDown(15);
       
-      doc.fontSize(12).fillColor("#000").text("Present this credential for exclusive entry.", { align: "center" });
+      // Manually advance cursor to ensure no overlapping
+      doc.y += qrSize + 25;
+
+      // Divider line before instructions
+      doc.strokeColor("#E5E5E5").lineWidth(0.5)
+         .moveTo(40, doc.y)
+         .lineTo(doc.page.width - 40, doc.y)
+         .stroke();
+      doc.moveDown(1.5);
+
+      // IMPORTANT ENTRY INSTRUCTIONS header
+      doc.font("Poppins-Bold").fontSize(11).fillColor("#111111").text("IMPORTANT ENTRY INSTRUCTIONS", { align: "center" });
+      doc.moveDown(1.0);
+
+      // Columns calculations (3 columns for English, Hindi, Marathi)
+      // printable width = 515.28 (595.28 - 80). Width of each column = 150. Gap = 20.
+      // 3 * 150 + 2 * 20 = 490. Margin left = (595.28 - 490)/2 = 52.64
+      const startX = 52.64;
+      const colWidth = 150;
+      const colGap = 20;
+      const startY = doc.y;
+
+      const enInstructions = [
+        "• This QR pass is strictly personal and non-transferable.",
+        "• Sharing, forwarding, or duplicating this QR is prohibited.",
+        "• Valid for a single entry only.",
+        "• Entry may be denied if misuse is detected.",
+        "• Please keep this QR secure until event check-in."
+      ].join("\n");
+
+      const hiInstructions = [
+        "• यह QR पास केवल आपके लिए है और हस्तांतरणीय नहीं है।",
+        "• इस QR को साझा करना, फॉरवर्ड करना या कॉपी करना सख्त वर्जित है।",
+        "• यह केवल एक बार प्रवेश के लिए मान्य है।",
+        "• दुरुपयोग पाए जाने पर प्रवेश रद्द किया जा सकता है।",
+        "• कृपया चेक-इन तक इस QR को सुरक्षित रखें।"
+      ].join("\n");
+
+      const mrInstructions = [
+        "• हा QR पास फक्त तुमच्यासाठी आहे व हस्तांतरणीय नाही.",
+        "• हा QR शेअर करणे, फॉरवर्ड करणे किंवा कॉपी करणे सक्त मनाई आहे.",
+        "• हा फक्त एकदाच प्रवेशासाठी वैध आहे.",
+        "• गैरवापर आढळल्यास प्रवेश नाकारला जाऊ शकतो.",
+        "• कृपया चेक-इनपर्यंत हा QR सुरक्षित ठेवा."
+      ].join("\n");
+
+      // English Column
+      doc.font("Poppins-Bold").fontSize(8.5).fillColor("#111111").text("ENGLISH", startX, startY, { width: colWidth });
+      doc.font("Poppins").fontSize(7.5).fillColor("#555555").text(enInstructions, startX, startY + 12, { width: colWidth, lineGap: 3.5 });
+
+      // Hindi Column
+      doc.font("Poppins-Bold").fontSize(8.5).fillColor("#111111").text("हिंदी", startX + colWidth + colGap, startY, { width: colWidth });
+      doc.font("Poppins").fontSize(7.5).fillColor("#555555").text(hiInstructions, startX + colWidth + colGap, startY + 12, { width: colWidth, lineGap: 3.5 });
+
+      // Marathi Column
+      doc.font("Poppins-Bold").fontSize(8.5).fillColor("#111111").text("मराठी", startX + (colWidth + colGap) * 2, startY, { width: colWidth });
+      doc.font("Poppins").fontSize(7.5).fillColor("#555555").text(mrInstructions, startX + (colWidth + colGap) * 2, startY + 12, { width: colWidth, lineGap: 3.5 });
 
       doc.end();
     } catch (error) {

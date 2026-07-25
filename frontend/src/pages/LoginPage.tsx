@@ -74,14 +74,14 @@ export function LoginPage() {
           </div>
           <h1 className="text-3xl font-semibold tracking-tight text-white">Hub Login</h1>
           <p className="mt-3 text-sm leading-6 text-zinc-400">
-            Enter your credentials to access the BANDHILKI premium dashboard and attendance control center.
+            Enter your official <span className="font-semibold text-rose-400">@bandhilki.in</span> credentials to access the BANDHILKI premium dashboard and attendance control center.
           </p>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-5">
           {/* Email */}
           <label className="block">
-            <span className="mb-2 block text-sm font-medium text-zinc-300">Email</span>
+            <span className="mb-2 block text-sm font-medium text-zinc-300">Email Address</span>
             <div className="relative">
               <Mail className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
               <input
@@ -91,9 +91,10 @@ export function LoginPage() {
                 required
                 autoComplete="email"
                 className="h-12 w-full rounded-2xl border border-white/10 bg-white/[0.03] pl-11 pr-4 text-white outline-none placeholder:text-zinc-500 focus:border-fuchsia-500/40"
-                placeholder="xyz@gmail.com"
+                placeholder="username@bandhilki.in"
               />
             </div>
+            <p className="mt-1.5 text-xs text-zinc-500">Official domain: @bandhilki.in</p>
           </label>
 
           {/* Password */}

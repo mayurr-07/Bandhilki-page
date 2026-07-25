@@ -22,6 +22,7 @@ async function seedAdmin() {
       email         TEXT UNIQUE NOT NULL,
       password_hash TEXT NOT NULL,
       role          TEXT NOT NULL DEFAULT 'admin',
+      is_active     BOOLEAN NOT NULL DEFAULT true,
       created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
 
@@ -30,22 +31,39 @@ async function seedAdmin() {
 
   console.log("✅ Table ready.");
 
-  const email    = "admin@bandhilki.com";
-  const password = "Mayur@880";
-  const name     = "BANDHILKI Admin";
+  const defaultAdmins = [
+    { name: "Abhi", email: "abhi.b@bandhilki.in", password: "Abhi.b@bandhilki01", role: "admin" },
+    { name: "Omi", email: "omi@bandhilki.in", password: "Omi@bandhilki02", role: "admin" },
+    { name: "Omkar", email: "omkar.l@bandhilki.in", password: "Omkar.l@bandhilki03", role: "admin" },
+    { name: "PM Production", email: "pm.production@bandhilki.in", password: "Pm.production@bandhilki04", role: "admin" },
+  ];
 
-  const hash = await hashPassword(password);
+  // Legacy mappings to preserve User IDs when migrating from old email formats
+  const legacyMappings: Record<string, string> = {
+    "admin@example.com": "abhi.b@bandhilki.in",
+    "admin@bandhilki.com": "omi@bandhilki.in",
+  };
 
-  const result = await db.query(
-    `INSERT INTO admins (name, email, password_hash, role)
-     VALUES ($1, $2, $3, 'admin')
-     ON CONFLICT (email) DO UPDATE
-     SET password_hash = EXCLUDED.password_hash, name = EXCLUDED.name, role = EXCLUDED.role
-     RETURNING id, name, email, role`,
-    [name, email, hash]
-  );
+  for (const [oldEmail, newEmail] of Object.entries(legacyMappings)) {
+    const existing = await db.query("SELECT id FROM admins WHERE email = $1", [oldEmail]);
+    if (existing.rowCount && existing.rowCount > 0) {
+      await db.query("UPDATE admins SET email = $1 WHERE email = $2", [newEmail, oldEmail]);
+      console.log(`🔄 Migrated admin email: ${oldEmail} → ${newEmail}`);
+    }
+  }
 
-  console.log(`✅ Admin seeded/updated: ${email} with password: ${password}`);
+  for (const admin of defaultAdmins) {
+    const hash = await hashPassword(admin.password);
+    const result = await db.query(
+      `INSERT INTO admins (name, email, password_hash, role, is_active)
+       VALUES ($1, $2, $3, $4, true)
+       ON CONFLICT (email) DO UPDATE
+       SET password_hash = EXCLUDED.password_hash, name = EXCLUDED.name, role = EXCLUDED.role, is_active = true
+       RETURNING id, name, email, role`,
+      [admin.name, admin.email, hash, admin.role]
+    );
+    console.log(`✅ Admin seeded/updated: ${admin.email} (${admin.name})`);
+  }
 
   await db.end();
   process.exit(0);

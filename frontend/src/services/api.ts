@@ -126,7 +126,7 @@ export async function mockLogin(email: string, _password: string) {
     {
       token: "bandhilki-admin-token",
       adminName: "Admin",
-      email: email || "admin@bandhilki.com",
+      email: email || "abhi.b@bandhilki.in",
       isValid: true,
     },
     950

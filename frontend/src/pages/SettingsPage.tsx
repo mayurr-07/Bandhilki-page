@@ -308,7 +308,7 @@ export function SettingsPage() {
                 onChange={(e) => setEmail(e.target.value)}
                 type="email"
                 className="h-12 w-full rounded-2xl border border-white/10 bg-white/[0.01] px-4 text-zinc-400 outline-none cursor-not-allowed"
-                placeholder="admin@bandhilki.com"
+                placeholder="abhi.b@bandhilki.in"
                 disabled
               />
             </label>
@@ -334,7 +334,7 @@ export function SettingsPage() {
                 onChange={(e) => setReplyToEmail(e.target.value)}
                 type="email"
                 className="h-12 w-full rounded-2xl border border-white/10 bg-white/[0.03] px-4 text-white outline-none focus:border-fuchsia-500/40"
-                placeholder="support@bandhilki.com"
+                placeholder="support@bandhilki.in"
               />
             </label>
             <div className="rounded-[24px] border border-white/8 bg-white/[0.03] p-4 text-sm text-zinc-300">
@@ -671,7 +671,7 @@ export function SettingsPage() {
               value={scannerEmail}
               onChange={(e) => setScannerEmail(e.target.value)}
               type="email"
-              placeholder="priya@bandhilki.com"
+              placeholder="priya@bandhilki.in"
               className="h-12 w-full rounded-2xl border border-white/10 bg-white/[0.03] px-4 text-white outline-none focus:border-fuchsia-500/40"
             />
           </label>

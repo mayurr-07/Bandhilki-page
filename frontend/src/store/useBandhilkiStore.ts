@@ -232,7 +232,7 @@ const selectionBreakdown: PieSlice[] = [
 const defaultSettings: BandhilkiSettings = {
   email: {
     senderName: "BANDHILKI Events",
-    replyToEmail: "support@bandhilki.com",
+    replyToEmail: "support@bandhilki.in",
     autoInviteEnabled: true,
     qrSecurityEnabled: true,
   },

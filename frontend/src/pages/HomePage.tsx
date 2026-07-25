@@ -422,6 +422,74 @@ export function HomePage() {
                 </div>
               ))}
             </div>
+
+            {/* PREMIUM SIGNATURE SECTION */}
+            <motion.div 
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.9, ease: [0.19, 1, 0.22, 1], delay: 0.2 }}
+              className="relative mx-auto mt-[64px] mb-[40px] flex max-w-[760px] flex-col items-center justify-center text-center"
+            >
+              {/* Background Glow */}
+              <div className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_center,rgba(255,232,168,0.04)_0%,transparent_60%)] blur-2xl" />
+
+              {/* Small Heading */}
+              <h3 className="text-[12px] font-normal uppercase tracking-[8px] text-[#D8B66A]/65 sm:text-[14px]">
+                Developed By
+              </h3>
+
+              {/* Main Title */}
+              <motion.h2 
+                whileHover={{ scale: 1.01 }}
+                className="mt-3 text-3xl font-black uppercase tracking-wide text-transparent bg-clip-text filter drop-shadow-[0_0_15px_rgba(255,211,124,0.15)] hover:drop-shadow-[0_0_25px_rgba(255,211,124,0.25)] sm:text-4xl lg:text-[40px] transition-all duration-300"
+                style={{ backgroundImage: 'linear-gradient(to bottom, #FFE8A8, #FFD37C, #FFB35C, #FF8A5C)' }}
+              >
+                Team PM Production
+              </motion.h2>
+
+              {/* Divider */}
+              <div className="my-8 flex items-center justify-center gap-4">
+                <div className="h-[1px] w-12 bg-gradient-to-r from-transparent to-[#D8B66A]/30 sm:w-20" />
+                <span className="text-[10px] text-[#D8B66A]/40">✦</span>
+                <div className="h-[1px] w-12 bg-gradient-to-l from-transparent to-[#D8B66A]/30 sm:w-20" />
+              </div>
+
+              {/* Contributors */}
+              <div className="flex flex-col items-center justify-center gap-8 sm:flex-row sm:gap-12">
+                
+                {/* Contributor 1 */}
+                <motion.div 
+                  whileHover={{ scale: 1.02 }}
+                  className="group relative flex flex-col items-center gap-1 transition-all duration-300"
+                >
+                  <p className="text-[20px] font-bold text-[#F7F5F2] drop-shadow-[0_0_10px_rgba(247,245,242,0.1)] sm:text-[24px]">
+                    Mayur Rayphale
+                  </p>
+                  <p className="text-[10px] font-medium uppercase tracking-[2px] text-[#D8B66A]/70 sm:text-[11px]">
+                    Developer
+                  </p>
+                  <div className="absolute -bottom-2 left-1/2 h-[1px] w-0 -translate-x-1/2 bg-[#F7F5F2]/30 transition-all duration-300 group-hover:w-full" />
+                </motion.div>
+
+                {/* Separator */}
+                <div className="hidden h-10 w-[1px] bg-[#D8B66A]/20 sm:block" />
+
+                {/* Contributor 2 */}
+                <motion.div 
+                  whileHover={{ scale: 1.02 }}
+                  className="group relative flex flex-col items-center gap-1 transition-all duration-300"
+                >
+                  <p className="text-[20px] font-bold text-[#F7F5F2] drop-shadow-[0_0_10px_rgba(247,245,242,0.1)] sm:text-[24px]">
+                    Kiran Kshirsagar
+                  </p>
+                  <p className="text-[10px] font-medium uppercase tracking-[2px] text-[#D8B66A]/70 sm:text-[11px]">
+                    Guidance & Leadership
+                  </p>
+                  <div className="absolute -bottom-2 left-1/2 h-[1px] w-0 -translate-x-1/2 bg-[#F7F5F2]/30 transition-all duration-300 group-hover:w-full" />
+                </motion.div>
+
+              </div>
+            </motion.div>
           </div>
         </section>
 

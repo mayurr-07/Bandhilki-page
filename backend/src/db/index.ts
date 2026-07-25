@@ -3,12 +3,11 @@ import dotenv from "dotenv";
 
 dotenv.config();
 
+const isNeon = process.env.DATABASE_URL?.includes("neon.tech");
+
 export const db = new Pool({
   connectionString: process.env.DATABASE_URL,
-  ssl: {
-    rejectUnauthorized: false,
-  },
-
+  ssl: isNeon ? { rejectUnauthorized: false } : false,
   max: 20,
   idleTimeoutMillis: 30000,
   connectionTimeoutMillis: 10000,

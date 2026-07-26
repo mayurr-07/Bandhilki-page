@@ -1,6 +1,7 @@
 import { motion, AnimatePresence } from "framer-motion";
 import {
   ArrowRight,
+  Award,
   Bolt,
   Camera,
   Crown,

@@ -1,7 +1,6 @@
-import { motion, useInView, useMotionValue, useSpring, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 import {
   ArrowRight,
-  Award,
   Bolt,
   Camera,
   Crown,
@@ -21,7 +20,7 @@ import { Link } from "react-router-dom";
 import { useAuthStore } from "../store/useAuthStore";
 // No imports from BandhilkiUI used in this premium variant.
 
-const NAV_ITEMS = ["Experience", "Journey", "Community", "Access"];
+const NAV_ITEMS = ["Experience", "Journey", "Community"];
 
 const FEATURES = [
   { title: "Creator Meetups", copy: "Intimate, high-energy fan gatherings curated exclusively for the legend's community.", icon: Users, color: "from-rose-500 to-red-600", shadow: "shadow-rose-500/20" },
@@ -38,13 +37,6 @@ const JOURNEY_STEPS = [
   { label: "Enter Event", sub: "Walk in like a legend", icon: TicketCheck },
   { label: "Meet The Community", sub: "Pure energy", icon: Camera },
   { label: "Be Part Of The Legend", sub: "This is just the beginning", icon: Sparkles },
-];
-
-const SOCIAL_PROOF = [
-  { value: 7000, suffix: "+", label: "Community Members" },
-  { value: 300, suffix: "+", label: "Creator Events" },
-  { value: 100, suffix: "%", label: "QR Verified Entry" },
-  { value: 24, suffix: "/7", label: "Live Event Control" },
 ];
 
 /**
@@ -179,22 +171,7 @@ function ImmersiveLightField() {
   return <canvas ref={canvasRef} className="absolute inset-0 h-full w-full opacity-60" aria-hidden="true" />;
 }
 
-function AnimatedCounter({ value, suffix }: { value: number; suffix: string }) {
-  const ref = useRef<HTMLSpanElement | null>(null);
-  const inView = useInView(ref, { once: true, margin: "-80px" });
-  const count = useMotionValue(0);
-  const spring = useSpring(count, { stiffness: 45, damping: 15 });
-  const [display, setDisplay] = useState("0");
 
-  useEffect(() => {
-    const unsub = spring.on("change", (latest) => setDisplay(Math.round(latest).toLocaleString()));
-    return unsub;
-  }, [spring]);
-
-  useEffect(() => { if (inView) count.set(value); }, [count, inView, value]);
-
-  return <span ref={ref} className="bg-gradient-to-b from-white to-zinc-500 bg-clip-text text-transparent">{display}{suffix}</span>;
-}
 
 function MobileNav({ isOpen, onClose, hubRoute, isAuthenticated }: { isOpen: boolean; onClose: () => void; hubRoute: string; isAuthenticated: boolean }) {
   return (
@@ -254,7 +231,6 @@ export function HomePage() {
     return admin?.role === "scanner" ? "/scanner" : "/dashboard";
   }, [isHydrated, isAuthenticated, admin]);
   const journeyRef = useRef<HTMLDivElement | null>(null);
-  const ctaRef = useRef<HTMLDivElement | null>(null);
 
   const heroWords = useMemo(() => ["Join", "the", "legend.", "Be", "part", "of", "the", "experience."], []);
 
@@ -293,14 +269,7 @@ export function HomePage() {
           }
         );
 
-        // FINAL CTA PULSE
-        gsap.fromTo(".gsap-cta", 
-          { y: 30, opacity: 0, scale: 0.98 }, 
-          { 
-            y: 0, opacity: 1, scale: 1, duration: 1.1, stagger: 0.12, ease: "power3.out",
-            scrollTrigger: { trigger: ctaRef.current, start: "top 80%" } 
-          }
-        );
+
       });
       cleanup = () => ctx.revert();
     }
@@ -595,58 +564,7 @@ export function HomePage() {
           </div>
         </section>
 
-        {/* REFINED SOCIAL PROOF */}
-        <section className="px-4 py-20 sm:px-6 lg:px-8">
-          <div className="mx-auto max-w-7xl">
-            <div className="rounded-[50px] border border-white/[0.08] bg-white/[0.02] p-8 sm:p-16 text-center relative overflow-hidden">
-              <div className="absolute top-0 left-1/2 -translate-x-1/2 h-px w-2/3 bg-gradient-to-r from-transparent via-rose-500/50 to-transparent" />
-              <p className="text-[10px] font-black uppercase tracking-[0.4em] text-rose-500">Live Statistics</p>
-              <h2 className="mt-6 text-4xl font-black tracking-tight text-white sm:text-6xl">The Scale of Legend.</h2>
-              
-              <div className="mt-20 grid gap-8 md:grid-cols-2 xl:grid-cols-4">
-                {SOCIAL_PROOF.map((s) => (
-                  <div key={s.label} className="relative group">
-                    <p className="text-4xl font-black tracking-tighter text-white sm:text-6xl lg:text-7xl">
-                      <AnimatedCounter value={s.value} suffix={s.suffix} />
-                    </p>
-                    <p className="mt-6 text-xs font-black uppercase tracking-[0.3em] text-zinc-500 group-hover:text-zinc-300 transition-colors">{s.label}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        </section>
 
-        {/* CINEMATIC FINAL CTA */}
-        <section id="access" ref={ctaRef} className="px-4 py-40 sm:px-6 lg:px-8 relative">
-          <div className="absolute inset-0 z-0 pointer-events-none">
-            <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-[600px] w-[600px] bg-rose-600/5 rounded-full blur-[140px]" />
-          </div>
-
-          <div className="gsap-cta mx-auto max-w-6xl rounded-[60px] border border-white/[0.1] bg-[radial-gradient(circle_at_center,rgba(244,63,94,0.22),transparent_60%),rgba(255,255,255,0.035)] p-10 text-center shadow-2xl sm:p-24 backdrop-blur-3xl">
-            <div className="mb-8 inline-flex items-center gap-3 rounded-full border border-amber-500/40 bg-amber-500/[0.1] px-6 py-3 text-[10px] font-black uppercase tracking-[0.3em] text-amber-300">
-              <Crown className="h-4 w-4" /> Final Selection Window Open
-            </div>
-            <h2 className="text-6xl font-black tracking-tighter text-white sm:text-8xl lg:text-9xl leading-[0.8]">Join the<br />Legends.</h2>
-            <p className="mx-auto mt-10 max-w-2xl text-xl font-medium leading-relaxed text-zinc-400">Unlock exclusive entry. Mark your attendance. Experience the movement live with Shreeman Legend. This is the next level.</p>
-            
-            <div className="mt-16 flex flex-col items-center gap-5 sm:flex-row sm:justify-center">
-              <Link 
-                to={hubRoute} 
-                className="group relative inline-flex h-18 items-center justify-center gap-4 rounded-[30px] bg-gradient-to-r from-rose-600 via-red-500 to-fuchsia-600 px-12 font-black uppercase tracking-widest text-white shadow-[0_0_60px_rgba(244,63,94,0.4)] transition-all duration-500 hover:-translate-y-1.5 hover:shadow-[0_0_90px_rgba(244,63,94,0.6)]"
-              >
-                {isAuthenticated ? "Enter the Hub" : "Secure Your Spot"} 
-                <ArrowRight className="h-6 w-6 transition-transform group-hover:translate-x-2" />
-              </Link>
-              <Link 
-                to={hubRoute} 
-                className="inline-flex h-18 items-center justify-center rounded-[30px] border border-white/10 bg-white/[0.06] px-12 font-bold uppercase tracking-widest text-white backdrop-blur-xl transition-all duration-500 hover:-translate-y-1.5 hover:border-white/20 hover:bg-white/[0.12]"
-              >
-                Creator Hub
-              </Link>
-            </div>
-          </div>
-        </section>
 
         {/* CINEMATIC FOOTER */}
         <footer className="px-4 pb-16 sm:px-6 lg:px-8">

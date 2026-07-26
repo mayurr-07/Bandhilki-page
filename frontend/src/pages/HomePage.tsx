@@ -333,7 +333,7 @@ export function HomePage() {
           <Link to="/" className="flex items-center gap-3.5 group">
             <div className="flex h-12 w-auto shrink-0 items-center justify-center transition-all duration-300 group-hover:scale-105">
               <img 
-                src="/logo.png" 
+                src="/logo.png?v=2" 
                 alt="BANDHILKI" 
                 className="h-full w-auto object-contain drop-shadow-[0_0_20px_rgba(244,63,94,0.3)]" 
               />

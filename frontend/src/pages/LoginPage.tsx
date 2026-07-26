@@ -67,7 +67,7 @@ export function LoginPage() {
         <div className="mb-8 text-center">
           <div className="mx-auto mb-5 flex h-20 w-auto items-center justify-center">
             <img 
-              src="/logo.png" 
+              src="/logo.png?v=2" 
               alt="Bandhilki Logo" 
               className="h-full w-auto object-contain drop-shadow-[0_0_30px_rgba(251,113,133,0.3)]" 
             />

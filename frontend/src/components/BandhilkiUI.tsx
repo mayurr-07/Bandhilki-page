@@ -222,7 +222,7 @@ export function Sidebar({ admin }: { admin: AdminProfile }) {
       <div className="mb-8 flex items-center gap-3 px-1">
         <div className="relative flex h-14 w-auto shrink-0 items-center justify-center">
           <img 
-            src="/logo.png" 
+            src="/logo.png?v=2" 
             alt="Bandhilki" 
             className="h-full w-auto object-contain drop-shadow-[0_0_15px_rgba(251,113,133,0.2)]" 
           />

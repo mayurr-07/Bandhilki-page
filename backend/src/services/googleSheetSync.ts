@@ -69,7 +69,36 @@ export async function syncGoogleSheet() {
   const sheets = google.sheets({ version: "v4", auth });
   
   try {
-    // 1. Dynamic Sheet Discovery
+    // 1. Fetch checkpoint from admin_settings
+    const checkpointRes = await db.query(
+      "SELECT id, google_last_processed_row, google_last_processed_timestamp FROM admin_settings LIMIT 1"
+    );
+
+    let lastProcessedRow = 1;
+    let settingsId = null;
+    let latestProcessedTimestamp: Date | null = null;
+
+    if (checkpointRes.rowCount && checkpointRes.rowCount > 0) {
+      lastProcessedRow = checkpointRes.rows[0].google_last_processed_row;
+      settingsId = checkpointRes.rows[0].id;
+      if (checkpointRes.rows[0].google_last_processed_timestamp) {
+        latestProcessedTimestamp = new Date(checkpointRes.rows[0].google_last_processed_timestamp);
+      }
+    }
+
+    if (!settingsId) {
+      const insertRes = await db.query("INSERT INTO admin_settings DEFAULT VALUES RETURNING id");
+      settingsId = insertRes.rows[0].id;
+    }
+
+    // 2. Checkpoint safety check
+    const userCountRes = await db.query("SELECT COUNT(*)::int as count FROM users");
+    const usersCount = userCountRes.rows[0]?.count || 0;
+    if (usersCount === 0 && lastProcessedRow > 1) {
+      console.warn(`[SYNC_WARNING] Database empty but checkpoint exists.`);
+    }
+
+    // 3. Dynamic Sheet Discovery
     console.log("[GOOGLE_SYNC] Fetching spreadsheet metadata...");
     const spreadsheet = await sheets.spreadsheets.get({ spreadsheetId });
     const sheetTitle = spreadsheet.data.sheets?.[0]?.properties?.title;
@@ -80,8 +109,7 @@ export async function syncGoogleSheet() {
 
     console.log(`[GOOGLE_SYNC] Discovered sheet title: "${sheetTitle}"`);
     
-    // 2. Fetch Data
-    // Range A:Z covers all potential columns: Timestamp, Name, Email, Phone, City, Organization, Gender, Age, Address, etc.
+    // 4. Fetch Data
     const response = await sheets.spreadsheets.values.get({
       spreadsheetId,
       range: `${sheetTitle}!A:Z`, 
@@ -145,17 +173,45 @@ export async function syncGoogleSheet() {
     const pincodeIdx = findHeaderIndex(["Pin code", "Pincode", "pin_code"]);
     const timePrefIdx = findHeaderIndex(["Time preference", "Time preference?", "Time_preference", "time_preference"]);
     const tshirtIdx = findHeaderIndex(["T-shirt size", "Tshirt size", "Tshirt_size", "T shirt size", "tshirt_size", "t-shirt size"]);
+    const timestampIdx = findHeaderIndex(["Timestamp", "timestamp"]);
 
     const rows = allRows.length > 1 ? allRows.slice(1) : [];
 
     if (rows.length === 0) {
-      console.log("[GOOGLE_SYNC] No data rows found to process.");
+      console.log("[GOOGLE_SYNC] No data rows exist in sheet (only header or empty).");
       return { 
         success: true, 
         imported: 0, 
         duplicates: 0, 
         failed: 0, 
-        totalRows: allRows.length,
+        totalRows: 0,
+        message: "No data rows found."
+      };
+    }
+
+    // Checkpoint comparison:
+    // Case 1: Stale checkpoint (higher than total sheet rows, e.g. when changing spreadsheets or deleting rows)
+    if (lastProcessedRow > allRows.length) {
+      console.warn(
+        `[GOOGLE_SYNC] Stale checkpoint detected (lastProcessedRow=${lastProcessedRow} > totalRows=${allRows.length}). ` +
+        `Auto-resetting checkpoint to 1 for current spreadsheet.`
+      );
+      lastProcessedRow = 1;
+      await db.query(
+        "UPDATE admin_settings SET google_last_processed_row = 1, google_last_processed_timestamp = NULL WHERE id = $1",
+        [settingsId]
+      );
+    }
+
+    // Case 2: All rows up to date
+    if (lastProcessedRow === allRows.length) {
+      console.log(`[GOOGLE_SYNC] All rows already processed. lastProcessedRow=${lastProcessedRow}, total=${allRows.length}. Nothing to do.`);
+      return { 
+        success: true, 
+        imported: 0, 
+        duplicates: 0, 
+        failed: 0, 
+        totalRows: rows.length,
         message: "No new data rows found."
       };
     }
@@ -163,59 +219,72 @@ export async function syncGoogleSheet() {
     let importedCount = 0;
     let duplicateCount = 0;
     let failedCount = 0;
+    let latestProcessedRowIndex = lastProcessedRow;
 
-    // 3. Process Rows
-    for (let i = 0; i < rows.length; i++) {
-      const row = rows[i];
-      const rowIndex = i + 2; // +1 for 0-indexing, +1 for header row skipped
+    // 5. Process Rows
+    try {
+      for (let i = 0; i < rows.length; i++) {
+        const row = rows[i];
+        const rowIndex = i + 2; // +1 for 0-indexing, +1 for header row skipped
 
-      const getValue = (idx: number): string => {
-        return idx !== -1 && idx < row.length ? String(row[idx]).trim() : "";
-      };
-
-      const rawName   = getValue(nameIdx);
-      const rawEmail  = getValue(emailIdx);
-      const rawPhone  = getValue(phoneIdx);
-      const rawCity   = getValue(cityIdx);
-      const rawOrg    = getValue(orgIdx);
-      const rawGender = getValue(genderIdx);
-      const rawAge    = getValue(ageIdx);
-      const rawAddr   = getValue(addressIdx);
-      const rawState  = getValue(stateIdx);
-      const rawPin    = getValue(pincodeIdx);
-      const rawTime   = getValue(timePrefIdx);
-      const rawTshirt = getValue(tshirtIdx);
-
-      // Validation
-      if (!rawEmail || !rawPhone || !rawName) {
-        console.warn(`[GOOGLE_ROW] Row ${rowIndex} missing required fields (Name/Email/Phone). Skipping.`);
-        failedCount++;
-        continue;
-      }
-
-      // Normalization
-      const name            = rawName;
-      const email           = rawEmail.toLowerCase();
-      const mobile          = rawPhone;
-      const city            = rawCity;
-      const organization    = rawOrg;
-      const gender          = rawGender;
-      const address         = rawAddr;
-      const state           = rawState;
-      const pincode         = rawPin;
-      const timePreference  = rawTime;
-      const tshirtSize      = rawTshirt;
-      
-      let age: number | null = null;
-      if (rawAge) {
-        const parsedAge = parseInt(rawAge, 10);
-        if (!isNaN(parsedAge)) {
-          age = parsedAge;
+        if (rowIndex <= lastProcessedRow) {
+          continue;
         }
-      }
 
-      try {
-        // 4. Duplicate Detection (Email or Phone)
+        const getValue = (idx: number): string => {
+          return idx !== -1 && idx < row.length ? String(row[idx]).trim() : "";
+        };
+
+        const rawName      = getValue(nameIdx);
+        const rawEmail     = getValue(emailIdx);
+        const rawPhone     = getValue(phoneIdx);
+        const rawCity      = getValue(cityIdx);
+        const rawOrg       = getValue(orgIdx);
+        const rawGender    = getValue(genderIdx);
+        const rawAge       = getValue(ageIdx);
+        const rawAddr      = getValue(addressIdx);
+        const rawState     = getValue(stateIdx);
+        const rawPin       = getValue(pincodeIdx);
+        const rawTime      = getValue(timePrefIdx);
+        const rawTshirt    = getValue(tshirtIdx);
+        const rawTimestamp = getValue(timestampIdx);
+
+        // Validation
+        if (!rawEmail || !rawPhone || !rawName) {
+          console.warn(`[GOOGLE_ROW] Row ${rowIndex} missing required fields (Name/Email/Phone). Skipping.`);
+          failedCount++;
+          latestProcessedRowIndex = rowIndex;
+          if (rawTimestamp) {
+            const parsedDate = new Date(rawTimestamp);
+            if (!isNaN(parsedDate.getTime())) {
+              latestProcessedTimestamp = parsedDate;
+            }
+          }
+          continue;
+        }
+
+        // Normalization
+        const name            = rawName;
+        const email           = rawEmail.toLowerCase();
+        const mobile          = rawPhone;
+        const city            = rawCity;
+        const organization    = rawOrg;
+        const gender          = rawGender;
+        const address         = rawAddr;
+        const state           = rawState;
+        const pincode         = rawPin;
+        const timePreference  = rawTime;
+        const tshirtSize      = rawTshirt;
+        
+        let age: number | null = null;
+        if (rawAge) {
+          const parsedAge = parseInt(rawAge, 10);
+          if (!isNaN(parsedAge)) {
+            age = parsedAge;
+          }
+        }
+
+        // 6. Duplicate Detection (Email or Phone)
         const existing = await db.query(
           "SELECT id FROM users WHERE email = $1 OR mobile = $2 LIMIT 1",
           [email, mobile]
@@ -224,10 +293,17 @@ export async function syncGoogleSheet() {
         if (existing.rowCount && existing.rowCount > 0) {
           console.log(`[SYNC_DUPLICATE] User already exists: ${email} | ${mobile}`);
           duplicateCount++;
+          latestProcessedRowIndex = rowIndex;
+          if (rawTimestamp) {
+            const parsedDate = new Date(rawTimestamp);
+            if (!isNaN(parsedDate.getTime())) {
+              latestProcessedTimestamp = parsedDate;
+            }
+          }
           continue;
         }
 
-        // 5. Database Insertion
+        // 7. Database Insertion
         console.log(`[DB_INSERT] Inserting user: ${email} (${mobile})`);
         
         const insertResult = await db.query(
@@ -243,22 +319,86 @@ export async function syncGoogleSheet() {
         if (newId) {
           console.log(`[SYNC_SUCCESS] Successfully imported row ${rowIndex}: ${email} (ID: ${newId})`);
           importedCount++;
+          latestProcessedRowIndex = rowIndex;
+          if (rawTimestamp) {
+            const parsedDate = new Date(rawTimestamp);
+            if (!isNaN(parsedDate.getTime())) {
+              latestProcessedTimestamp = parsedDate;
+            }
+          }
         } else {
           throw new Error("Insert failed to return new ID");
         }
+      }
 
-      } catch (err: any) {
-        console.error(`[SYNC_ERROR] Failed at row ${rowIndex} (${email}):`, err.message);
-        failedCount++;
+      // If loop completed successfully and we advanced the checkpoint
+      if (latestProcessedRowIndex > lastProcessedRow) {
+        console.log(`[GOOGLE_SYNC] Saving checkpoint after successful run: row ${latestProcessedRowIndex}`);
+        await db.query(
+          `UPDATE admin_settings 
+           SET google_last_processed_row = $1, google_last_processed_timestamp = $2 
+           WHERE id = $3`,
+          [latestProcessedRowIndex, latestProcessedTimestamp, settingsId]
+        );
+      }
+
+    } catch (loopErr: any) {
+      console.error(`[GOOGLE_SYNC] Failure midway during sync:`, loopErr.message);
+      if (latestProcessedRowIndex > lastProcessedRow) {
+        console.log(`[GOOGLE_SYNC] Saving last successful row index: ${latestProcessedRowIndex}`);
+        try {
+          await db.query(
+            `UPDATE admin_settings 
+             SET google_last_processed_row = $1, google_last_processed_timestamp = $2 
+             WHERE id = $3`,
+            [latestProcessedRowIndex, latestProcessedTimestamp, settingsId]
+          );
+        } catch (dbErr: any) {
+          console.error(`[GOOGLE_SYNC] Failed to write fallback checkpoint:`, dbErr.message);
+        }
+      }
+      throw loopErr;
+    }
+
+    // 8. In-memory sheet-wide duplicates audit
+    const emailCounts = new Map<string, number>();
+    const mobileCounts = new Map<string, number>();
+
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i];
+      const getValue = (idx: number): string => {
+        return idx !== -1 && idx < row.length ? String(row[idx]).trim() : "";
+      };
+      const rawEmail = getValue(emailIdx);
+      const rawPhone = getValue(phoneIdx);
+
+      if (rawEmail) {
+        const email = rawEmail.toLowerCase();
+        emailCounts.set(email, (emailCounts.get(email) || 0) + 1);
+      }
+      if (rawPhone) {
+        mobileCounts.set(rawPhone, (mobileCounts.get(rawPhone) || 0) + 1);
       }
     }
 
-    console.log(`[GOOGLE_SYNC] Summary: ${importedCount} imported, ${duplicateCount} duplicates, ${failedCount} failed.`);
+    let sheetDuplicateCount = 0;
+    for (const count of emailCounts.values()) {
+      if (count > 1) {
+        sheetDuplicateCount += (count - 1);
+      }
+    }
+    for (const count of mobileCounts.values()) {
+      if (count > 1) {
+        sheetDuplicateCount += (count - 1);
+      }
+    }
+
+    console.log(`[GOOGLE_SYNC] Summary: ${importedCount} imported, ${sheetDuplicateCount} sheet duplicates, ${failedCount} failed.`);
 
     return {
       success: true,
       imported: importedCount,
-      duplicates: duplicateCount,
+      duplicates: sheetDuplicateCount,
       failed: failedCount,
       totalRows: rows.length,
       message: `Sync finished: ${importedCount} new registrations added.`

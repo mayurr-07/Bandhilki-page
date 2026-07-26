@@ -184,8 +184,22 @@ export async function syncGoogleEmergencySheet() {
       };
     }
 
-    // Last possible rowIndex is allRows.length (1-indexed, header=1, last data row=allRows.length)
-    if (lastProcessedRow >= allRows.length) {
+    // Checkpoint comparison:
+    // Case 1: Stale checkpoint (higher than total sheet rows, e.g. when changing spreadsheets or deleting rows)
+    if (lastProcessedRow > allRows.length) {
+      console.warn(
+        `[EMERGENCY_SYNC] Stale checkpoint detected (lastProcessedRow=${lastProcessedRow} > totalRows=${allRows.length}). ` +
+        `Auto-resetting checkpoint to 1 for current spreadsheet.`
+      );
+      lastProcessedRow = 1;
+      await db.query(
+        "UPDATE admin_settings SET emergency_last_processed_row = 1, emergency_last_processed_timestamp = NULL WHERE id = $1",
+        [settingsId]
+      );
+    }
+
+    // Case 2: All rows up to date
+    if (lastProcessedRow === allRows.length) {
       console.log(`[EMERGENCY_SYNC] All rows already processed. lastProcessedRow=${lastProcessedRow}, total=${allRows.length}. Nothing to do.`);
       return { 
         success: true, 

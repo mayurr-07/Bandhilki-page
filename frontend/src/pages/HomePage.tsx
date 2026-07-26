@@ -329,12 +329,7 @@ export function HomePage() {
             >
               Admin Hub
             </Link>
-            <Link 
-              to={hubRoute} 
-              className="rounded-2xl bg-gradient-to-r from-rose-600 via-red-500 to-fuchsia-600 px-6 py-2.5 text-xs font-bold uppercase tracking-widest text-white shadow-[0_0_25px_rgba(244,63,94,0.3)] transition hover:shadow-[0_0_45px_rgba(244,63,94,0.45)] hover:-translate-y-0.5"
-            >
-              {isAuthenticated ? "Enter Hub" : "Enter Now"}
-            </Link>
+
           </div>
 
           <button className="flex h-11 w-11 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.04] text-zinc-200 transition active:scale-90 lg:hidden" onClick={handleMenuToggle}>
@@ -379,9 +374,7 @@ export function HomePage() {
               <Link to={hubRoute} className="group relative inline-flex h-16 items-center justify-center gap-3 rounded-[24px] bg-gradient-to-r from-rose-600 via-red-500 to-fuchsia-600 px-10 font-black uppercase tracking-widest text-white shadow-[0_0_50px_rgba(244,63,94,0.35)] transition-all duration-500 hover:-translate-y-1 hover:shadow-[0_0_80px_rgba(244,63,94,0.5)]">
                 {isAuthenticated ? "Enter Hub" : "Start Journey"} <ArrowRight className="h-5 w-5 transition-transform group-hover:translate-x-1.5" />
               </Link>
-              <Link to={hubRoute} className="inline-flex h-16 items-center justify-center rounded-[24px] border border-white/10 bg-white/[0.05] px-10 font-bold uppercase tracking-widest text-white backdrop-blur-xl transition-all duration-500 hover:-translate-y-1 hover:border-white/20 hover:bg-white/[0.1]">
-                Creator Access
-              </Link>
+
             </div>
 
             <div className="gsap-hero mt-20 grid grid-cols-3 gap-4 max-w-lg mx-auto">

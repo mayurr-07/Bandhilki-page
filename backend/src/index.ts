@@ -78,19 +78,19 @@ app.use("/api/auth", authRoutes);
 app.use(requireAuth);
 
 app.use("/api/registrations", registrationRoutes);
-app.use("/api/scanner",       scannerRoutes);
+app.use("/api/scanner", scannerRoutes);
 
 import importRoutes from "./routes/importRoutes";
 
 // ─── Admin-only routes ───────────────────────────────────────────────────────
 app.use(requireRole(["admin"]));
-app.use("/api/admin",         adminRoutes);
-app.use("/api/users",         userRoutes);
-app.use("/api/users",         importRoutes);
-app.use("/api/email",         emailRoutes);
-app.use("/api/export",        exportRoutes);
-app.use("/api/sync",          syncRoutes);
-app.use("/api/attendance",    attendanceRoutes);
+app.use("/api/admin", adminRoutes);
+app.use("/api/users", userRoutes);
+app.use("/api/users", importRoutes);
+app.use("/api/email", emailRoutes);
+app.use("/api/export", exportRoutes);
+app.use("/api/sync", syncRoutes);
+app.use("/api/attendance", attendanceRoutes);
 
 const PORT = process.env.PORT || 5000;
 
@@ -100,4 +100,4 @@ app.listen(PORT, () => {
 
 // Graceful shutdown
 process.on("SIGTERM", closeMailTransporter);
-process.on("SIGINT",  closeMailTransporter);
+process.on("SIGINT", closeMailTransporter);

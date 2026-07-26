@@ -42,8 +42,7 @@ async function generateQrForUser(user: UserRow) {
     errorCorrectionLevel: "H",
     type: "image/png",
     width: 512,
-    margin: 2,
-    color: { dark: "#0f0f0f", light: "#ffffff" },
+    margin: 2
   });
   
   return { token, qrImageBase64 };

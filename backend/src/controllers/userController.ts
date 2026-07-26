@@ -152,16 +152,12 @@ export const generateQrWithImage = async (req: Request, res: Response) => {
     console.log(`[QR GENERATION] For user ${id}`);
     console.log(`[QR GENERATION] Token: ${token}`);
 
-    // Render as base64 PNG — dark/light for premium look
+    // Render as base64 PNG
     const qrImageBase64 = await QRCode.toDataURL(qrPayload, {
       errorCorrectionLevel: "H",
       type: "image/png",
       width: 512,
-      margin: 2,
-      color: {
-        dark: "#0f0f0f",
-        light: "#ffffff",
-      },
+      margin: 2
     });
 
     const result = await db.query(
@@ -222,8 +218,7 @@ export const sendEmail = async (req: Request, res: Response) => {
       errorCorrectionLevel: "H",
       type: "image/png",
       width: 512,
-      margin: 2,
-      color: { dark: "#0f0f0f", light: "#ffffff" },
+      margin: 2
     });
 
     // 3. Send invitation email
@@ -243,9 +238,10 @@ export const sendEmail = async (req: Request, res: Response) => {
     );
 
     ok(res, result.rows[0], `Invitation email sent to ${user.email}`);
-  } catch (error) {
+  } catch (error: any) {
     console.error("sendEmail error:", error);
-    fail(res, 500, error instanceof Error ? error.message : "Unknown error");
+    const msg = error.response?.data?.message || error.body?.message || (error instanceof Error ? error.message : "Unknown error");
+    fail(res, 500, msg);
   }
 };
 
@@ -288,8 +284,7 @@ export const resendEmail = async (req: Request, res: Response) => {
       errorCorrectionLevel: "H",
       type: "image/png",
       width: 512,
-      margin: 2,
-      color: { dark: "#0f0f0f", light: "#ffffff" },
+      margin: 2
     });
 
     // 4. Send the same invitation email
@@ -313,9 +308,10 @@ export const resendEmail = async (req: Request, res: Response) => {
     );
 
     ok(res, result.rows[0], "Invitation resent successfully");
-  } catch (error) {
+  } catch (error: any) {
     console.error("resendEmail error:", error);
-    fail(res, 500, error instanceof Error ? error.message : "Unknown error");
+    const msg = error.response?.data?.message || error.body?.message || (error instanceof Error ? error.message : "Unknown error");
+    fail(res, 500, msg);
   }
 };
 

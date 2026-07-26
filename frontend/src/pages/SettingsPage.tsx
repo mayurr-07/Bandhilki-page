@@ -192,14 +192,14 @@ export function SettingsPage() {
     try {
       const success = await sendTestEmail(testEmailAddress);
       if (success) {
-        showToast("Test email sent successfully");
+        showToast("Test email sent successfully", "success");
         setTestEmailModalOpen(false);
         setTestEmailAddress("");
       } else {
         showToast("Failed to send test email", "error");
       }
-    } catch {
-      showToast("Failed to send test email", "error");
+    } catch (err: any) {
+      showToast(err.message || "Failed to send test email", "error");
     } finally {
       setIsSendingTest(false);
     }

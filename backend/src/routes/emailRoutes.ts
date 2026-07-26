@@ -1,3 +1,5 @@
+import dotenv from "dotenv";
+import path from "path";
 import { Router, Request, Response } from "express";
 import { sendTestEmail } from "../services/mailService";
 
@@ -6,6 +8,8 @@ const router = Router();
 // ─── POST /api/email/test ─────────────────────────────────────────────────────
 // Used by Settings page "Send Test Email" button.
 router.post("/test", async (req: Request, res: Response) => {
+  // Always force reload .env to ensure running long-lived processes pick up updated environment variables
+  dotenv.config({ path: path.resolve(__dirname, "../../.env"), override: true });
   const {
     email,
     senderName,
@@ -24,14 +28,12 @@ router.post("/test", async (req: Request, res: Response) => {
   try {
     await sendTestEmail({ toEmail: email, senderName, replyToEmail });
     res.json({ success: true, message: `Test email sent to ${email}` });
-  } catch (err) {
-    console.error("Test email error:", err);
+  } catch (err: any) {
+    const brevoMsg = err.response?.data?.message || err.body?.message || (err instanceof Error ? err.message : "Failed to send test email");
+    console.error("[EMAIL_ROUTE] Test email error:", brevoMsg);
     res.status(500).json({
       success: false,
-      message:
-        err instanceof Error
-          ? err.message
-          : "Failed to send test email — check EMAIL_* env variables",
+      message: brevoMsg,
     });
   }
 });

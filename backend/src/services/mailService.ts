@@ -1,7 +1,18 @@
+import dotenv from "dotenv";
+import dns from "dns";
 import * as Brevo from "@getbrevo/brevo";
+import nodemailer from "nodemailer";
 import PDFDocument from "pdfkit";
 import * as path from "path";
 import * as fs from "fs";
+
+
+// Force Node.js to use IPv4 first for outgoing HTTPS connections
+try {
+    dns.setDefaultResultOrder("ipv4first");
+} catch {
+    // Ignore in environments where setDefaultResultOrder is unavailable
+}
 
 // ─── Brevo API Client Initialization ──────────────────────────────────────────
 const apiInstance = new Brevo.TransactionalEmailsApi();
@@ -9,23 +20,23 @@ const apiInstance = new Brevo.TransactionalEmailsApi();
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 export interface InvitationEmailOptions {
-  name: string;
-  email: string;
-  qrToken: string;
-  qrImageBase64: string; // full data-URL: "data:image/png;base64,..."
-  senderName?: string;
-  replyToEmail?: string;
+    name: string;
+    email: string;
+    qrToken: string;
+    qrImageBase64: string; // full data-URL: "data:image/png;base64,..."
+    senderName?: string;
+    replyToEmail?: string;
 }
 
 export interface TestEmailOptions {
-  toEmail: string;
-  senderName?: string;
-  replyToEmail?: string;
+    toEmail: string;
+    senderName?: string;
+    replyToEmail?: string;
 }
 
 // ─── Helper: strip data-URL prefix, return raw base64 ────────────────────────
 function extractBase64(dataUrl: string): string {
-  return dataUrl.replace(/^data:image\/\w+;base64,/, "");
+    return dataUrl.replace(/^data:image\/\w+;base64,/, "");
 }
 
 // ─── HTML email template ──────────────────────────────────────────────────────
@@ -222,7 +233,9 @@ const INVITE_HTML_TEMPLATE = `<!DOCTYPE html>
                             <tr>
                                 <td align="center" style="padding: 40px 15px;">
                                     <p style="color: #666666; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 10px; letter-spacing: 4px; text-transform: uppercase; margin: 0 0 15px 0; font-weight: bold;">Venue</p>
-                                    <p style="color: #FFFFFF; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 17px; font-weight: 300; margin: 0; line-height: 26px; letter-spacing: 1px;">{{EVENT_VENUE}}</p>
+                                    <p style="color: #FFFFFF; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 17px; font-weight: 300; margin: 0; line-height: 26px; letter-spacing: 1px;">
+                                        <a href="https://maps.app.goo.gl/8L16DCuZNCFY1pXD8" target="_blank" style="color: #D4AF37; text-decoration: underline;">{{EVENT_VENUE}} 📍</a>
+                                    </p>
                                 </td>
                             </tr>
                         </table>
@@ -262,90 +275,11 @@ const INVITE_HTML_TEMPLATE = `<!DOCTYPE html>
                     </td>
                 </tr>
 
-                <!-- CINEMATIC ENDING SPACING -->
-                <tr>
-                    <td align="center" style="padding: 70px 0 30px 0;">
-                        <table border="0" cellpadding="0" cellspacing="0" width="40">
-                            <tr><td style="border-top: 1px solid #D4AF37; line-height: 1px; font-size: 1px; opacity: 0.6;">&nbsp;</td></tr>
-                        </table>
-                    </td>
-                </tr>
-
-                <!-- LEGENDARY CTA BUTTON -->
-                <tr>
-                    <td align="center" style="padding: 0 20px;" class="mobile-padding">
-                        <table border="0" cellpadding="0" cellspacing="0" width="100%">
-                            <tr>
-                                <td align="center">
-                                    <!-- Double border luxury effect -->
-                                    <table border="0" cellpadding="0" cellspacing="0">
-                                        <tr>
-                                            <td align="center" style="border: 1px solid #D4AF37; padding: 6px;">
-                                                <table border="0" cellpadding="0" cellspacing="0" width="100%">
-                                                    <tr>
-                                                        <td align="center" bgcolor="#D4AF37" style="background-color: #D4AF37;">
-                                                            <a href="{{CTA_LINK}}" target="_blank" class="cta-text" style="display: block; color: #000000; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 18px; font-weight: 900; text-decoration: none; padding: 28px 80px; text-transform: uppercase; letter-spacing: 6px;">ENTER THE LEGEND</a>
-                                                        </td>
-                                                    </tr>
-                                                </table>
-                                            </td>
-                                        </tr>
-                                    </table>
-                                </td>
-                            </tr>
-                        </table>
-                    </td>
-                </tr>
-
-                <!-- PREMIUM SOCIAL SECTION -->
-                <tr>
-                    <td align="center" style="padding: 80px 20px 60px 20px;" class="mobile-padding">
-                        <p style="color: #D4AF37; font-family: Georgia, 'Times New Roman', serif; font-size: 18px; font-style: italic; margin: 0 0 15px 0; letter-spacing: 1px;">The journey continues</p>
-                        <p style="color: #FFFFFF; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 26px; font-weight: 900; letter-spacing: 8px; text-transform: uppercase; margin: 0 0 20px 0;">FOLLOW THE LEGEND</p>
-                        <p style="color: #666666; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 13px; font-weight: 300; letter-spacing: 2px; margin: 0 0 50px 0; text-transform: uppercase;">Stay connected to the creator journey.</p>
-                        
-                        <table border="0" cellpadding="0" cellspacing="0">
-                            <tr>
-                                <td align="center">
-                                    <!--[if mso]>
-                                    <table border="0" cellspacing="0" cellpadding="0">
-                                    <tr>
-                                    <td align="center" style="padding: 0 10px;">
-                                    <![endif]-->
-                                    <a href="https://www.instagram.com/shreemanlegend/" target="_blank" class="mobile-btn" style="display: inline-block; background-color: #050505; color: #D4AF37; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 11px; font-weight: 600; text-decoration: none; padding: 20px 45px; border: 1px solid #1A1A1A; text-transform: uppercase; letter-spacing: 4px; margin: 0 10px;">Instagram</a>
-                                    <!--[if mso]>
-                                    </td>
-                                    <td align="center" style="padding: 0 10px;">
-                                    <![endif]-->
-                                    <a href="https://www.youtube.com/@shreemanlegendliveofficial" target="_blank" class="mobile-btn" style="display: inline-block; background-color: #050505; color: #D4AF37; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 11px; font-weight: 600; text-decoration: none; padding: 20px 45px; border: 1px solid #1A1A1A; text-transform: uppercase; letter-spacing: 4px; margin: 0 10px;">YouTube</a>
-                                    <!--[if mso]>
-                                    </td>
-                                    </tr>
-                                    </table>
-                                    <![endif]-->
-                                </td>
-                            </tr>
-                        </table>
-                    </td>
-                </tr>
-
-                <!-- CINEMATIC ENDING -->
-                <tr>
-                    <td align="center" style="padding: 50px 20px 80px 20px;" class="mobile-padding">
-                        <table border="0" cellpadding="0" cellspacing="0" width="40" style="margin-bottom: 40px;">
-                            <tr><td style="border-top: 1px solid #222222; line-height: 1px; font-size: 1px;">&nbsp;</td></tr>
-                        </table>
-                        <h2 style="color: #FFFFFF; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 22px; font-weight: 900; letter-spacing: 10px; text-transform: uppercase; margin: 0 0 30px 0;">THE COMMUNITY AWAITS</h2>
-                        <p style="color: #D4AF37; font-family: Georgia, 'Times New Roman', serif; font-size: 24px; font-style: italic; line-height: 40px; margin: 0; letter-spacing: 1px;">This is more than an event.<br>It’s an experience.</p>
-                    </td>
-                </tr>
-
                 <!-- LUXURY FOOTER -->
                 <tr>
-                    <td align="center" style="padding: 60px 20px; border-top: 1px solid #111111; background-color: #030303;">
-                        <img src="{{LOGO_IMAGE}}" alt="Bandhilki" width="30" style="display: block; border: 0; margin: 0 auto 25px auto; max-width: 30px; opacity: 0.5;" />
-                        <p style="color: #555555; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 10px; letter-spacing: 5px; text-transform: uppercase; margin: 0 0 20px 0; font-weight: bold;">Bandhilki × Premium Creator Experience</p>
-                        <p style="color: #333333; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 11px; margin: 0; letter-spacing: 2px;">Support: <a href="mailto:{{SUPPORT_CONTACT}}" style="color: #D4AF37; text-decoration: none;">{{SUPPORT_CONTACT}}</a></p>
+                    <td align="center" style="padding: 40px 20px; border-top: 1px solid #111111; background-color: #030303;">
+                        <img src="{{LOGO_IMAGE}}" alt="Bandhilki" width="30" style="display: block; border: 0; margin: 0 auto 15px auto; max-width: 30px; opacity: 0.5;" />
+                        <p style="color: #444444; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 9px; letter-spacing: 4px; text-transform: uppercase; margin: 0;">© BANDHILKI Events. All rights reserved.</p>
                     </td>
                 </tr>
 
@@ -359,172 +293,179 @@ const INVITE_HTML_TEMPLATE = `<!DOCTYPE html>
 </body>
 </html>`;
 
-function buildInviteHtml(name: string, qrToken: string, qrImageSrc: string = "cid:bandhilki-qr.png"): string {
-  const eventName = process.env.EVENT_NAME || "Bandhilki Event";
-  const eventDate = process.env.EVENT_DATE || "22 May 2026";
-  const eventTime = process.env.EVENT_TIME || "2:00 PM";
-  const eventVenue = process.env.EVENT_VENUE || "Mumbai";
-  const supportContact = process.env.SUPPORT_CONTACT || "Instagram: @shreemanlegend";
-  const ctaLink = process.env.CTA_LINK || "https://www.instagram.com/shreemanlegend/";
-  const heroImage = process.env.HERO_IMAGE_URL || "https://i.ibb.co/5x6bWYZV/Chat-GPT-Image-May-17-2026-12-50-30-PM.png";
-  const logoImage = process.env.LOGO_IMAGE_URL || "https://i.ibb.co/FkrZrwjF/logo-removebg-preview.png";
+function resolveDirectImgUrl(url: string | undefined, defaultDirectUrl: string): string {
+    if (!url) return defaultDirectUrl;
+    if (url.includes("ibb.co/SXnNH46D")) return "https://i.ibb.co/Rp02tkgG/unnamed-2.png";
+    if (url.includes("ibb.co/hxDHXv65")) return "https://i.ibb.co/FkgJstrv/logo-1.png";
+    return url;
+}
 
-  return INVITE_HTML_TEMPLATE
-    .replace(/{{USER_NAME}}/g, name)
-    .replace(/{{EVENT_NAME}}/g, eventName)
-    .replace(/{{EVENT_DATE}}/g, eventDate)
-    .replace(/{{EVENT_TIME}}/g, eventTime)
-    .replace(/{{EVENT_VENUE}}/g, eventVenue)
-    .replace(/{{SUPPORT_CONTACT}}/g, supportContact)
-    .replace(/{{CTA_LINK}}/g, ctaLink)
-    .replace(/{{HERO_IMAGE}}/g, heroImage)
-    .replace(/{{LOGO_IMAGE}}/g, logoImage)
-    .replace(/{{QR_IMAGE}}/g, qrImageSrc);
+function buildInviteHtml(name: string, qrToken: string, qrImageSrc: string = "cid:bandhilki-qr.png"): string {
+    const eventName = process.env.EVENT_NAME || "Bandhilki Event";
+    const eventDate = process.env.EVENT_DATE || "30 July 2026";
+    const eventTime = process.env.EVENT_TIME || "2:00 PM - 2:30 PM";
+    const eventVenue = process.env.EVENT_VENUE || "Nashik, Maharashtra";
+    const supportContact = process.env.SUPPORT_CONTACT || "Instagram: @shreemanlegend";
+    const ctaLink = process.env.CTA_LINK || "https://www.instagram.com/shreemanlegend/";
+    const heroImage = resolveDirectImgUrl(process.env.HERO_IMAGE_URL, "https://i.ibb.co/Rp02tkgG/unnamed-2.png");
+    const logoImage = resolveDirectImgUrl(process.env.LOGO_IMAGE_URL, "https://i.ibb.co/FkgJstrv/logo-1.png");
+
+    return INVITE_HTML_TEMPLATE
+        .replace(/{{USER_NAME}}/g, name)
+        .replace(/{{EVENT_NAME}}/g, eventName)
+        .replace(/{{EVENT_DATE}}/g, eventDate)
+        .replace(/{{EVENT_TIME}}/g, eventTime)
+        .replace(/{{EVENT_VENUE}}/g, eventVenue)
+        .replace(/{{SUPPORT_CONTACT}}/g, supportContact)
+        .replace(/{{CTA_LINK}}/g, ctaLink)
+        .replace(/{{HERO_IMAGE}}/g, heroImage)
+        .replace(/{{LOGO_IMAGE}}/g, logoImage)
+        .replace(/{{QR_IMAGE}}/g, qrImageSrc);
 }
 
 // ─── Build plain-text fallback ────────────────────────────────────────────────
 function buildInviteText(name: string, qrToken: string): string {
-  const eventName = process.env.EVENT_NAME || "Bandhilki Event";
-  const eventDate = process.env.EVENT_DATE || "22 May 2026";
-  const eventTime = process.env.EVENT_TIME || "2:00 PM";
-  const eventVenue = process.env.EVENT_VENUE || "Mumbai";
-  const supportContact = process.env.SUPPORT_CONTACT || "Instagram: @shreemanlegend";
+    const eventName = process.env.EVENT_NAME || "Bandhilki Event";
+    const eventDate = process.env.EVENT_DATE || "30 July 2026";
+    const eventTime = process.env.EVENT_TIME || "2:00-3:00 PM";
+    const eventVenue = process.env.EVENT_VENUE || "Nashik";
+    const supportContact = process.env.SUPPORT_CONTACT || "Instagram: @shreemanlegend";
 
-  return [
-    `🎟️ ${name}, Your VIP Access for ${eventName} is Confirmed`,
-    "=======================================================",
-    "",
-    `Hello ${name},`,
-    "",
-    `Your registration for ${eventName} has been formally verified.`,
-    `You have officially secured your place among the legends.`,
-    "",
-    "EVENT DETAILS:",
-    `Date: ${eventDate}`,
-    `Time: ${eventTime}`,
-    `Venue: ${eventVenue}`,
-    "",
-    "Your exclusive QR entry pass is attached to this email.",
-    `Security Token: ${qrToken}`,
-    "",
-    "Entry Instructions:",
-    "1. Save this email or take a screenshot of your QR code.",
-    "2. Arrive at the venue and proceed to the entry gate.",
-    "3. Present your QR code to the scanner operator.",
-    "4. Your attendance is marked instantly — no printed ticket needed.",
-    "",
-    `Support: ${supportContact}`,
-    "",
-    "IMPORTANT: Do not share your QR code. It is unique to your registration.",
-    "",
-    "© BANDHILKI Events. All rights reserved.",
-  ].join("\n");
+    return [
+        `🎟️ ${name}, Your VIP Access for ${eventName} is Confirmed`,
+        "=======================================================",
+        "",
+        `Hello ${name},`,
+        "",
+        `Your registration for ${eventName} has been formally verified.`,
+        `You have officially secured your place among the legends.`,
+        "",
+        "EVENT DETAILS:",
+        `Date: ${eventDate}`,
+        `Time: ${eventTime}`,
+        `Venue: ${eventVenue}`,
+        "",
+        "Your exclusive QR entry pass is attached to this email.",
+        `Security Token: ${qrToken}`,
+        "",
+        "Entry Instructions:",
+        "1. Save this email or take a screenshot of your QR code.",
+        "2. Arrive at the venue and proceed to the entry gate.",
+        "3. Present your QR code to the scanner operator.",
+        "4. Your attendance is marked instantly — no printed ticket needed.",
+        "",
+        `Support: ${supportContact}`,
+        "",
+        "IMPORTANT: Do not share your QR code. It is unique to your registration.",
+        "",
+        "© BANDHILKI Events. All rights reserved.",
+    ].join("\n");
 }
 
 // ─── Build PDF buffer ─────────────────────────────────────────────────────────
 export function buildPdfAttachment(name: string, qrToken: string, qrBuffer: Buffer): Promise<Buffer> {
-  const eventName = process.env.EVENT_NAME || "Bandhilki Event";
-  const eventDate = process.env.EVENT_DATE || "22 May 2026";
-  const eventVenue = process.env.EVENT_VENUE || "Mumbai";
+    const eventName = process.env.EVENT_NAME || "Bandhilki Event";
+    const eventDate = process.env.EVENT_DATE || "22 May 2026";
+    const eventVenue = process.env.EVENT_VENUE || "Mumbai";
 
-  return new Promise((resolve, reject) => {
-    try {
-      const doc = new PDFDocument({ margin: 40, size: "A4" });
-      const chunks: Buffer[] = [];
-      doc.on("data", (chunk) => chunks.push(chunk));
-      doc.on("end", () => resolve(Buffer.concat(chunks)));
+    return new Promise((resolve, reject) => {
+        try {
+            const doc = new PDFDocument({ margin: 40, size: "A4" });
+            const chunks: Buffer[] = [];
+            doc.on("data", (chunk) => chunks.push(chunk));
+            doc.on("end", () => resolve(Buffer.concat(chunks)));
 
-      // Resolve Poppins font path dynamically to work in both dev (ts-node) and prod (dist/node)
-      const fontRegularPath = fs.existsSync(path.resolve(__dirname, "../fonts/Poppins-Regular.ttf"))
-        ? path.resolve(__dirname, "../fonts/Poppins-Regular.ttf")
-        : path.resolve(__dirname, "../../src/fonts/Poppins-Regular.ttf");
+            // Resolve Poppins font path dynamically to work in both dev (ts-node) and prod (dist/node)
+            const fontRegularPath = fs.existsSync(path.resolve(__dirname, "../fonts/Poppins-Regular.ttf"))
+                ? path.resolve(__dirname, "../fonts/Poppins-Regular.ttf")
+                : path.resolve(__dirname, "../../src/fonts/Poppins-Regular.ttf");
 
-      const fontBoldPath = fs.existsSync(path.resolve(__dirname, "../fonts/Poppins-Bold.ttf"))
-        ? path.resolve(__dirname, "../fonts/Poppins-Bold.ttf")
-        : path.resolve(__dirname, "../../src/fonts/Poppins-Bold.ttf");
+            const fontBoldPath = fs.existsSync(path.resolve(__dirname, "../fonts/Poppins-Bold.ttf"))
+                ? path.resolve(__dirname, "../fonts/Poppins-Bold.ttf")
+                : path.resolve(__dirname, "../../src/fonts/Poppins-Bold.ttf");
 
-      // Register fonts
-      doc.registerFont("Poppins", fontRegularPath);
-      doc.registerFont("Poppins-Bold", fontBoldPath);
+            // Register fonts
+            doc.registerFont("Poppins", fontRegularPath);
+            doc.registerFont("Poppins-Bold", fontBoldPath);
 
-      // Title & Header (Elegant Premium design)
-      doc.font("Poppins-Bold").fontSize(22).fillColor("#111111").text(eventName, { align: "center" });
-      doc.font("Poppins-Bold").fontSize(10).fillColor("#C5A880").text("VIP ENTRY PASS", { align: "center" });
-      doc.moveDown(1.5);
-      
-      // Attendee details
-      doc.font("Poppins-Bold").fontSize(14).fillColor("#111111").text(`Attendee: ${name}`, { align: "center" });
-      doc.font("Poppins").fontSize(10).fillColor("#666666").text(`Venue: ${eventVenue}  |  Date: ${eventDate}`, { align: "center" });
-      doc.moveDown(1.8);
+            // Title & Header (Elegant Premium design)
+            doc.font("Poppins-Bold").fontSize(22).fillColor("#111111").text(eventName, { align: "center" });
+            doc.font("Poppins-Bold").fontSize(10).fillColor("#C5A880").text("VIP ENTRY PASS", { align: "center" });
+            doc.moveDown(1.5);
 
-      // Center the QR code
-      const qrSize = 220;
-      const x = (doc.page.width - qrSize) / 2;
-      doc.image(qrBuffer, x, doc.y, { width: qrSize, height: qrSize });
-      
-      // Manually advance cursor to ensure no overlapping
-      doc.y += qrSize + 25;
+            // Attendee details
+            doc.font("Poppins-Bold").fontSize(14).fillColor("#111111").text(`Attendee: ${name}`, { align: "center" });
+            doc.font("Poppins").fontSize(10).fillColor("#666666").text(`Venue: ${eventVenue}  |  Date: ${eventDate}`, { align: "center" });
+            doc.moveDown(1.8);
 
-      // Divider line before instructions
-      doc.strokeColor("#E5E5E5").lineWidth(0.5)
-         .moveTo(40, doc.y)
-         .lineTo(doc.page.width - 40, doc.y)
-         .stroke();
-      doc.moveDown(1.5);
+            // Center the QR code
+            const qrSize = 220;
+            const x = (doc.page.width - qrSize) / 2;
+            doc.image(qrBuffer, x, doc.y, { width: qrSize, height: qrSize });
 
-      // IMPORTANT ENTRY INSTRUCTIONS header
-      doc.font("Poppins-Bold").fontSize(11).fillColor("#111111").text("IMPORTANT ENTRY INSTRUCTIONS", { align: "center" });
-      doc.moveDown(1.0);
+            // Manually advance cursor to ensure no overlapping
+            doc.y += qrSize + 25;
 
-      // Columns calculations (3 columns for English, Hindi, Marathi)
-      // printable width = 515.28 (595.28 - 80). Width of each column = 150. Gap = 20.
-      // 3 * 150 + 2 * 20 = 490. Margin left = (595.28 - 490)/2 = 52.64
-      const startX = 52.64;
-      const colWidth = 150;
-      const colGap = 20;
-      const startY = doc.y;
+            // Divider line before instructions
+            doc.strokeColor("#E5E5E5").lineWidth(0.5)
+                .moveTo(40, doc.y)
+                .lineTo(doc.page.width - 40, doc.y)
+                .stroke();
+            doc.moveDown(1.5);
 
-      const enInstructions = [
-        "• This QR pass is strictly personal and non-transferable.",
-        "• Sharing, forwarding, or duplicating this QR is prohibited.",
-        "• Valid for a single entry only.",
-        "• Entry may be denied if misuse is detected.",
-        "• Please keep this QR secure until event check-in."
-      ].join("\n");
+            // IMPORTANT ENTRY INSTRUCTIONS header
+            doc.font("Poppins-Bold").fontSize(11).fillColor("#111111").text("IMPORTANT ENTRY INSTRUCTIONS", { align: "center" });
+            doc.moveDown(1.0);
 
-      const hiInstructions = [
-        "• यह QR पास केवल आपके लिए है और हस्तांतरणीय नहीं है।",
-        "• इस QR को साझा करना, फॉरवर्ड करना या कॉपी करना सख्त वर्जित है।",
-        "• यह केवल एक बार प्रवेश के लिए मान्य है।",
-        "• दुरुपयोग पाए जाने पर प्रवेश रद्द किया जा सकता है।",
-        "• कृपया चेक-इन तक इस QR को सुरक्षित रखें।"
-      ].join("\n");
+            // Columns calculations (3 columns for English, Hindi, Marathi)
+            // printable width = 515.28 (595.28 - 80). Width of each column = 150. Gap = 20.
+            // 3 * 150 + 2 * 20 = 490. Margin left = (595.28 - 490)/2 = 52.64
+            const startX = 52.64;
+            const colWidth = 150;
+            const colGap = 20;
+            const startY = doc.y;
 
-      const mrInstructions = [
-        "• हा QR पास फक्त तुमच्यासाठी आहे व हस्तांतरणीय नाही.",
-        "• हा QR शेअर करणे, फॉरवर्ड करणे किंवा कॉपी करणे सक्त मनाई आहे.",
-        "• हा फक्त एकदाच प्रवेशासाठी वैध आहे.",
-        "• गैरवापर आढळल्यास प्रवेश नाकारला जाऊ शकतो.",
-        "• कृपया चेक-इनपर्यंत हा QR सुरक्षित ठेवा."
-      ].join("\n");
+            const enInstructions = [
+                "• This QR pass is strictly personal and non-transferable.",
+                "• Sharing, forwarding, or duplicating this QR is prohibited.",
+                "• Valid for a single entry only.",
+                "• Entry may be denied if misuse is detected.",
+                "• Please keep this QR secure until event check-in."
+            ].join("\n");
 
-      // English Column
-      doc.font("Poppins-Bold").fontSize(8.5).fillColor("#111111").text("ENGLISH", startX, startY, { width: colWidth });
-      doc.font("Poppins").fontSize(7.5).fillColor("#555555").text(enInstructions, startX, startY + 12, { width: colWidth, lineGap: 3.5 });
+            const hiInstructions = [
+                "• यह QR पास केवल आपके लिए है और हस्तांतरणीय नहीं है।",
+                "• इस QR को साझा करना, फॉरवर्ड करना या कॉपी करना सख्त वर्जित है।",
+                "• यह केवल एक बार प्रवेश के लिए मान्य है।",
+                "• दुरुपयोग पाए जाने पर प्रवेश रद्द किया जा सकता है।",
+                "• कृपया चेक-इन तक इस QR को सुरक्षित रखें।"
+            ].join("\n");
 
-      // Hindi Column
-      doc.font("Poppins-Bold").fontSize(8.5).fillColor("#111111").text("हिंदी", startX + colWidth + colGap, startY, { width: colWidth });
-      doc.font("Poppins").fontSize(7.5).fillColor("#555555").text(hiInstructions, startX + colWidth + colGap, startY + 12, { width: colWidth, lineGap: 3.5 });
+            const mrInstructions = [
+                "• हा QR पास फक्त तुमच्यासाठी आहे व हस्तांतरणीय नाही.",
+                "• हा QR शेअर करणे, फॉरवर्ड करणे किंवा कॉपी करणे सक्त मनाई आहे.",
+                "• हा फक्त एकदाच प्रवेशासाठी वैध आहे.",
+                "• गैरवापर आढळल्यास प्रवेश नाकारला जाऊ शकतो.",
+                "• कृपया चेक-इनपर्यंत हा QR सुरक्षित ठेवा."
+            ].join("\n");
 
-      // Marathi Column
-      doc.font("Poppins-Bold").fontSize(8.5).fillColor("#111111").text("मराठी", startX + (colWidth + colGap) * 2, startY, { width: colWidth });
-      doc.font("Poppins").fontSize(7.5).fillColor("#555555").text(mrInstructions, startX + (colWidth + colGap) * 2, startY + 12, { width: colWidth, lineGap: 3.5 });
+            // English Column
+            doc.font("Poppins-Bold").fontSize(8.5).fillColor("#111111").text("ENGLISH", startX, startY, { width: colWidth });
+            doc.font("Poppins").fontSize(7.5).fillColor("#555555").text(enInstructions, startX, startY + 12, { width: colWidth, lineGap: 3.5 });
 
-      doc.end();
-    } catch (error) {
-      reject(error);
-    }
-  });
+            // Hindi Column
+            doc.font("Poppins-Bold").fontSize(8.5).fillColor("#111111").text("हिंदी", startX + colWidth + colGap, startY, { width: colWidth });
+            doc.font("Poppins").fontSize(7.5).fillColor("#555555").text(hiInstructions, startX + colWidth + colGap, startY + 12, { width: colWidth, lineGap: 3.5 });
+
+            // Marathi Column
+            doc.font("Poppins-Bold").fontSize(8.5).fillColor("#111111").text("मराठी", startX + (colWidth + colGap) * 2, startY, { width: colWidth });
+            doc.font("Poppins").fontSize(7.5).fillColor("#555555").text(mrInstructions, startX + (colWidth + colGap) * 2, startY + 12, { width: colWidth, lineGap: 3.5 });
+
+            doc.end();
+        } catch (error) {
+            reject(error);
+        }
+    });
 }
 
 /**
@@ -532,18 +473,18 @@ export function buildPdfAttachment(name: string, qrToken: string, qrBuffer: Buff
  * Brevo API is stateless, no init needed.
  */
 export function initMailService(): void {
-  const apiKey = process.env.BREVO_API_KEY;
+    const apiKey = process.env.BREVO_API_KEY;
 
-  if (!apiKey) {
-    console.warn("⚠️ BREVO_API_KEY is missing during mail service initialization");
-  } else {
-    apiInstance.setApiKey(
-      Brevo.TransactionalEmailsApiApiKeys.apiKey,
-      apiKey
-    );
-  }
+    if (!apiKey) {
+        console.warn("⚠️ BREVO_API_KEY is missing during mail service initialization");
+    } else {
+        apiInstance.setApiKey(
+            Brevo.TransactionalEmailsApiApiKeys.apiKey,
+            apiKey
+        );
+    }
 
-  console.log("✅ Brevo API mail service initialized");
+    console.log("✅ Brevo API mail service initialized");
 }
 
 
@@ -551,115 +492,129 @@ export function initMailService(): void {
  * Empty stub for backward compatibility.
  */
 export function closeMailTransporter(): void {
-  // No-op for API
+    // No-op for API
 }
 
 // ─── sendInvitationEmail ──────────────────────────────────────────────────────
 export async function sendInvitationEmail(
-  opts: InvitationEmailOptions
+    opts: InvitationEmailOptions
 ): Promise<void> {
-  const {
-    name,
-    email,
-    qrToken,
-    qrImageBase64,
-    senderName = process.env.EMAIL_FROM_NAME ?? "BANDHILKI Events",
-    replyToEmail = process.env.EMAIL_REPLY_TO ?? process.env.EMAIL_FROM ?? "",
-  } = opts;
+    dotenv.config({ path: path.resolve(__dirname, "../../.env"), override: true });
 
-  const fromAddress = process.env.EMAIL_FROM ?? "";
-  
-  if (!process.env.BREVO_API_KEY) {
-    throw new Error("BREVO_API_KEY is not set in environment variables.");
-  }
+    const {
+        name,
+        email,
+        qrToken,
+        qrImageBase64,
+        senderName = process.env.BREVO_FROM_NAME ?? "Bandhilki Events",
+        replyToEmail = process.env.EMAIL_REPLY_TO ?? "",
+    } = opts;
 
-  // Strip data-URL prefix and convert to Buffer
-  const rawBase64 = extractBase64(qrImageBase64);
-  const qrBuffer = Buffer.from(rawBase64, "base64");
-
-  const pdfBuffer = await buildPdfAttachment(name, qrToken, qrBuffer);
-
-  const sendSmtpEmail = new Brevo.SendSmtpEmail();
-  
-  const eventName = process.env.EVENT_NAME || "Bandhilki Event";
-  const subjectTemplate = `🎟️ {{USER_NAME}}, Your VIP Access for {{EVENT_NAME}} is Confirmed`;
-  sendSmtpEmail.subject = subjectTemplate
-    .replace(/{{USER_NAME}}/g, name)
-    .replace(/{{EVENT_NAME}}/g, eventName);
-
-  sendSmtpEmail.htmlContent = buildInviteHtml(name, qrToken, "cid:bandhilki-qr.png");
-  sendSmtpEmail.textContent = buildInviteText(name, qrToken);
-  sendSmtpEmail.sender = { name: senderName, email: fromAddress };
-  sendSmtpEmail.to = [{ email, name }];
-  
-  if (replyToEmail) {
-    sendSmtpEmail.replyTo = { email: replyToEmail };
-  }
-
-  // Convert buffers to base64 for Brevo API
-  sendSmtpEmail.attachment = [
-    {
-      name: "bandhilki-qr.png", // Using extension for better client support
-      content: qrBuffer.toString("base64"),
-    },
-    {
-      name: `BANDHILKI_Pass_${name.replace(/\s+/g, "_")}.pdf`,
-      content: pdfBuffer.toString("base64"),
+    const apiKey = process.env.BREVO_API_KEY;
+    if (!apiKey) {
+        throw new Error("BREVO_API_KEY is not set in environment variables.");
     }
-  ];
 
-  try {
-    await apiInstance.sendTransacEmail(sendSmtpEmail);
-    console.log(`✅ Email sent via Brevo API to ${email} (${name})`);
-  } catch (error) {
-    console.error(`❌ Brevo API email failed for ${email}`);
-    console.error("Error details:", JSON.stringify(error, null, 2));
-    throw error;
-  }
+    const fromAddress = process.env.BREVO_FROM_EMAIL || "bandhilkiii@gmail.com";
+
+    // Strip data-URL prefix and convert to Buffer
+    const rawBase64 = extractBase64(qrImageBase64);
+    const qrBuffer = Buffer.from(rawBase64, "base64");
+
+    const pdfBuffer = await buildPdfAttachment(name, qrToken, qrBuffer);
+
+    const sendSmtpEmail = new Brevo.SendSmtpEmail();
+
+    const eventName = process.env.EVENT_NAME || "Bandhilki Event";
+    const subjectTemplate = `🎟️ {{USER_NAME}}, Your VIP Access for {{EVENT_NAME}} is Confirmed`;
+    sendSmtpEmail.subject = subjectTemplate
+        .replace(/{{USER_NAME}}/g, name)
+        .replace(/{{EVENT_NAME}}/g, eventName);
+
+    sendSmtpEmail.htmlContent = buildInviteHtml(name, qrToken, "cid:bandhilki-qr.png");
+    sendSmtpEmail.textContent = buildInviteText(name, qrToken);
+    sendSmtpEmail.sender = { name: senderName || "Bandhilki Events", email: fromAddress };
+    sendSmtpEmail.to = [{ email, name }];
+
+    if (replyToEmail) {
+        sendSmtpEmail.replyTo = { email: replyToEmail };
+    }
+
+    // Convert buffers to base64 for Brevo API with CID inline rendering
+    sendSmtpEmail.attachment = [
+        {
+            name: "bandhilki-qr.png",
+            content: qrBuffer.toString("base64"),
+        },
+        {
+            name: `BANDHILKI_Pass_${name.replace(/\s+/g, "_")}.pdf`,
+            content: pdfBuffer.toString("base64"),
+        }
+    ];
+
+    const api = new Brevo.TransactionalEmailsApi();
+    api.setApiKey(Brevo.TransactionalEmailsApiApiKeys.apiKey, apiKey);
+
+    try {
+        const response = await api.sendTransacEmail(sendSmtpEmail);
+        const msgId = (response.body as any)?.messageId || (response as any)?.messageId || "sent";
+        console.log(`✅ Email sent via Brevo API to ${email} (${name}) [MessageId: ${msgId}]`);
+    } catch (error: any) {
+        console.error(`❌ Brevo API email failed for ${email}`);
+        throw error;
+    }
 }
 
 // ─── sendTestEmail ────────────────────────────────────────────────────────────
 export async function sendTestEmail(opts: TestEmailOptions): Promise<void> {
-  const {
-    toEmail,
-    senderName = process.env.EMAIL_FROM_NAME ?? "BANDHILKI Events",
-    replyToEmail,
-  } = opts;
+    dotenv.config({ path: path.resolve(__dirname, "../../.env"), override: true });
 
-  console.log(`⏳ Attempting to send test email to ${toEmail} via Brevo API...`);
+    const {
+        toEmail,
+        senderName = process.env.BREVO_FROM_NAME ?? "Bandhilki Events",
+        replyToEmail,
+    } = opts;
 
-  try {
-    const fromAddress = process.env.EMAIL_FROM ?? "";
+    const apiKey = process.env.BREVO_API_KEY;
+    if (!apiKey) {
+        throw new Error("BREVO_API_KEY is not set in environment variables.");
+    }
+
+    const fromAddress = process.env.BREVO_FROM_EMAIL || "bandhilkiii@gmail.com";
+
+    const api = new Brevo.TransactionalEmailsApi();
+    api.setApiKey(Brevo.TransactionalEmailsApiApiKeys.apiKey, apiKey);
+
     const sendSmtpEmail = new Brevo.SendSmtpEmail();
     sendSmtpEmail.subject = "✅ BANDHILKI — Brevo API Test Successful";
-    sendSmtpEmail.sender = { name: senderName, email: fromAddress };
+    sendSmtpEmail.sender = { name: senderName || "Bandhilki Events", email: fromAddress };
     sendSmtpEmail.to = [{ email: toEmail }];
-    
-    const finalReplyTo = replyToEmail || process.env.EMAIL_REPLY_TO;
+
+    const finalReplyTo = replyToEmail || process.env.EMAIL_REPLY_TO || fromAddress;
     if (finalReplyTo) {
-      sendSmtpEmail.replyTo = { email: finalReplyTo };
+        sendSmtpEmail.replyTo = { email: finalReplyTo };
     }
 
     sendSmtpEmail.htmlContent = `
-        <div style="font-family:Inter,system-ui,sans-serif;max-width:480px;margin:0 auto;background:#111;border-radius:16px;padding:32px;color:#e4e4e7;">
-          <p style="font-size:11px;letter-spacing:0.3em;text-transform:uppercase;color:rgba(239,68,68,0.7);margin-bottom:12px;">System Test</p>
-          <h2 style="font-size:24px;font-weight:800;color:#fff;margin-bottom:8px;">Brevo API Working ✅</h2>
-          <p style="color:#a1a1aa;font-size:14px;line-height:1.7;">
-            Your BANDHILKI email delivery system is now using the Brevo Transactional API.
-            SMTP is disabled.
-          </p>
-          <hr style="border:none;border-top:1px solid rgba(255,255,255,0.07);margin:20px 0;" />
-          <p style="font-size:12px;color:rgba(255,255,255,0.25);">
-            API Mode: TransactionalEmailsApi
-          </p>
-        </div>
-      `.trim();
+    <div style="font-family:Inter,system-ui,sans-serif;max-width:480px;margin:0 auto;background:#111;border-radius:16px;padding:32px;color:#e4e4e7;">
+      <p style="font-size:11px;letter-spacing:0.3em;text-transform:uppercase;color:rgba(239,68,68,0.7);margin-bottom:12px;">System Test</p>
+      <h2 style="font-size:24px;font-weight:800;color:#fff;margin-bottom:8px;">Brevo API Working ✅</h2>
+      <p style="color:#a1a1aa;font-size:14px;line-height:1.7;">
+        Your BANDHILKI email delivery system is now using the Brevo Transactional API.
+      </p>
+      <hr style="border:none;border-top:1px solid rgba(255,255,255,0.07);margin:20px 0;" />
+      <p style="font-size:12px;color:rgba(255,255,255,0.25);">
+        API Mode: TransactionalEmailsApi
+      </p>
+    </div>
+  `.trim();
 
-    await apiInstance.sendTransacEmail(sendSmtpEmail);
-    console.log(`✅ Test email sent to ${toEmail} via Brevo API`);
-  } catch (error) {
-    console.error(`❌ Failed to send test email to ${toEmail} via Brevo API`);
-    console.error("Error details:", JSON.stringify(error, null, 2));
-    throw error;
-  }
+    try {
+        const response = await api.sendTransacEmail(sendSmtpEmail);
+        const msgId = (response.body as any)?.messageId || (response as any)?.messageId || "sent";
+        console.log(`✅ Test email sent to ${toEmail} via Brevo API [MessageId: ${msgId}]`);
+    } catch (error: any) {
+        console.error(`❌ Failed to send test email to ${toEmail} via Brevo API`);
+        throw error;
+    }
 }

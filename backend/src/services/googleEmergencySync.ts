@@ -9,14 +9,27 @@ dotenv.config();
  */
 function normalizePrivateKey(raw: string | undefined): string | null {
   if (!raw) return null;
-  let key = raw;
-  if ((key.startsWith('"') && key.endsWith('"')) ||
-      (key.startsWith("'") && key.endsWith("'"))) {
+
+  let key = raw.trim();
+
+  if ((key.startsWith('"') && key.endsWith('"')) || (key.startsWith("'") && key.endsWith("'"))) {
     key = key.slice(1, -1);
   }
-  key = key.replace(/\\\\n/g, "\\n");
-  key = key.replace(/\\n/g, "\n");
-  return key.trim() || null;
+
+  key = key.replace(/\\\\n/g, "\n").replace(/\\n/g, "\n");
+
+  const match = key.match(/-----BEGIN PRIVATE KEY-----([\s\S]+?)-----END PRIVATE KEY-----/);
+  if (!match) return key || null;
+
+  let cleanBody = match[1].replace(/[^A-Za-z0-9+/=]/g, "");
+
+  const rem = cleanBody.length % 4;
+  if (rem !== 0) {
+    cleanBody = cleanBody.slice(0, cleanBody.length - rem);
+  }
+
+  const lines = cleanBody.match(/.{1,64}/g) || [];
+  return `-----BEGIN PRIVATE KEY-----\n${lines.join("\n")}\n-----END PRIVATE KEY-----\n`;
 }
 
 export async function syncGoogleEmergencySheet() {

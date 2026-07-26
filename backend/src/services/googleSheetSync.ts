@@ -19,25 +19,27 @@ dotenv.config();
 function normalizePrivateKey(raw: string | undefined): string | null {
   if (!raw) return null;
 
-  let key = raw;
+  let key = raw.trim();
 
-  // Strip wrapping quotes added by some env dashboards (Railway, Heroku, etc.)
-  if ((key.startsWith('"') && key.endsWith('"')) ||
-      (key.startsWith("'") && key.endsWith("'"))) {
+  if ((key.startsWith('"') && key.endsWith('"')) || (key.startsWith("'") && key.endsWith("'"))) {
     key = key.slice(1, -1);
   }
 
-  // Collapse any double-escaped \\n → \n first (handles copy-paste artifacts)
-  key = key.replace(/\\\\n/g, "\\n");
+  key = key.replace(/\\\\n/g, "\n").replace(/\\n/g, "\n");
 
-  // Now convert literal \n escape sequences → real newlines
-  // (No-op if real newlines already exist — real \n !== literal \n)
-  key = key.replace(/\\n/g, "\n");
+  const match = key.match(/-----BEGIN PRIVATE KEY-----([\s\S]+?)-----END PRIVATE KEY-----/);
+  if (!match) return key || null;
 
-  // Final safety trim
-  key = key.trim();
+  let cleanBody = match[1].replace(/[^A-Za-z0-9+/=]/g, "");
 
-  return key || null;
+  // Base64 PKCS8 string must be divisible by 4. If extra artifact byte exists, trim remainder.
+  const rem = cleanBody.length % 4;
+  if (rem !== 0) {
+    cleanBody = cleanBody.slice(0, cleanBody.length - rem);
+  }
+
+  const lines = cleanBody.match(/.{1,64}/g) || [];
+  return `-----BEGIN PRIVATE KEY-----\n${lines.join("\n")}\n-----END PRIVATE KEY-----\n`;
 }
 
 export async function syncGoogleSheet() {

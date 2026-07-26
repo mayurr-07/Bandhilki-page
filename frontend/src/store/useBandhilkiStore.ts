@@ -295,7 +295,7 @@ interface BandhilkiState {
 
 export const useBandhilkiStore = create<BandhilkiState>()(
   persist(
-    (set, _get) => ({
+    (set, get) => ({
       settings: defaultSettings,
       users: [],
       scanners: [],
@@ -589,14 +589,19 @@ export const useBandhilkiStore = create<BandhilkiState>()(
         if (!emailRegex.test(email)) return false;
 
         try {
+          const settings = get().settings;
           const res = await apiFetch<{ success: boolean }>("/email/test", {
             method: "POST",
-            body: JSON.stringify({ email }),
+            body: JSON.stringify({
+              email,
+              senderName: settings.email.senderName,
+              replyToEmail: settings.email.replyToEmail,
+            }),
           });
           return !!res.success;
         } catch (error) {
           console.error("[Test Email] Failed:", error);
-          return false;
+          throw error;
         }
       },
       setUsers: (users) => set({ users }),

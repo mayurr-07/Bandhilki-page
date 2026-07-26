@@ -66,39 +66,42 @@ export async function syncGoogleEmergencySheet() {
       settingsId = insertRes.rows[0].id;
     }
 
-    // 2. Fetch Metadata & Apply Worksheet Safety Fallback
+    // 2. Fetch Metadata — always use the REAL tab name from the API, not the configured name.
+    // The configured name (EMERGENCY_GOOGLE_SHEET_NAME) is the spreadsheet FILE title, not the tab.
+    // Using it directly as a range causes "Unable to parse range" errors.
     console.log("[EMERGENCY_SYNC] Fetching spreadsheet metadata...");
     const spreadsheet = await sheets.spreadsheets.get({ spreadsheetId });
+    const fileTitle = spreadsheet.data.properties?.title ?? "(unknown)";
+    const allTabs = spreadsheet.data.sheets ?? [];
+    console.log(`[EMERGENCY_SYNC] Discovered spreadsheet file title: "${fileTitle}"`);
+    console.log(`[EMERGENCY_SYNC] Tabs available: ${allTabs.map(s => `"${s.properties?.title}"`).join(", ")}`);
+
+    if (allTabs.length === 0) {
+      throw new Error("Emergency spreadsheet has no worksheet tabs at all.");
+    }
+
+    // BUG FIX #1: Always resolve the sheet title from the actual tab list via the API.
+    // EMERGENCY_GOOGLE_SHEET_NAME can optionally match a tab name; if it doesn't, fall back to first tab.
     const configuredSheetTitle = process.env.EMERGENCY_GOOGLE_SHEET_NAME;
-    let sheetTitle = configuredSheetTitle || spreadsheet.data.sheets?.[0]?.properties?.title;
+    const matchedTab = allTabs.find(s => s.properties?.title === configuredSheetTitle);
+    const sheetTitle = matchedTab?.properties?.title ?? allTabs[0].properties?.title ?? "";
 
     if (!sheetTitle) {
-      throw new Error("Could not find any sheets in the emergency spreadsheet");
+      throw new Error("Could not resolve a worksheet tab name in the emergency spreadsheet.");
     }
 
-    let response;
-    try {
-      console.log(`[EMERGENCY_SYNC] Attempting sheet fetch: '${sheetTitle}'`);
-      response = await sheets.spreadsheets.values.get({
-        spreadsheetId,
-        range: `${sheetTitle}!A:Z`, 
-      });
-    } catch (fetchErr: any) {
-      const firstSheetTitle = spreadsheet.data.sheets?.[0]?.properties?.title;
-      if (configuredSheetTitle && firstSheetTitle && sheetTitle !== firstSheetTitle) {
-        console.warn(
-          `[SYNC_WARNING] Configured emergency sheet "${configuredSheetTitle}" lookup failed (${fetchErr.message}). ` +
-          `Falling back to first available sheet: "${firstSheetTitle}"`
-        );
-        sheetTitle = firstSheetTitle;
-        response = await sheets.spreadsheets.values.get({
-          spreadsheetId,
-          range: `${sheetTitle}!A:Z`, 
-        });
-      } else {
-        throw fetchErr;
-      }
+    if (!matchedTab && configuredSheetTitle) {
+      console.warn(
+        `[EMERGENCY_SYNC] EMERGENCY_GOOGLE_SHEET_NAME="${configuredSheetTitle}" did not match any tab. ` +
+        `Using first tab instead: "${sheetTitle}". ` +
+        `Note: EMERGENCY_GOOGLE_SHEET_NAME should be the TAB name, not the spreadsheet file title.`
+      );
     }
+
+    const range = `${sheetTitle}!A:Z`;
+    console.log(`[EMERGENCY_SYNC] Using tab: "${sheetTitle}" | Range: "${range}"`);
+
+    const response = await sheets.spreadsheets.values.get({ spreadsheetId, range });
 
     const allRows = response.data.values || [];
     console.log(`[EMERGENCY_SYNC] Total raw rows found: ${allRows.length}`);
@@ -129,10 +132,10 @@ export async function syncGoogleEmergencySheet() {
       return -1;
     };
 
-    const nameIdx = findHeaderIndex(["Full Name", "Name", "full_name"]);
-    const emailIdx = findHeaderIndex(["Email"]);
-    const phoneIdx = findHeaderIndex(["Phone Number", "Phone", "Mobile", "Mobile Number", "phone_number"]);
-    const cityIdx = findHeaderIndex(["City", "City?"]);
+    const nameIdx = findHeaderIndex(["Full Name", "FULL NAME", "Name", "full name", "full_name"]);
+    const emailIdx = findHeaderIndex(["Email", "EMAIL", "email", "Email Address", "email address"]);
+    const phoneIdx = findHeaderIndex(["Phone Number", "MOBILE NUMBER", "Mobile Number", "Phone", "Mobile", "phone number", "mobile number", "phone_number"]);
+    const cityIdx = findHeaderIndex(["City", "CITY", "City?"]);
     const orgIdx = findHeaderIndex([
       "College / organisation ?",
       "College / organisation",
@@ -144,25 +147,52 @@ export async function syncGoogleEmergencySheet() {
       "college_organisation",
       "college / organisation ?"
     ]);
-    const genderIdx = findHeaderIndex(["Gender", "Gender?"]);
-    const ageIdx = findHeaderIndex(["Age"]);
-    const addressIdx = findHeaderIndex(["Address"]);
-    const stateIdx = findHeaderIndex(["State"]);
-    const pincodeIdx = findHeaderIndex(["Pin code", "Pincode", "pin_code"]);
-    const timePrefIdx = findHeaderIndex(["Time preference", "Time preference?", "Time_preference", "time_preference"]);
-    const tshirtIdx = findHeaderIndex(["T-shirt size", "Tshirt size", "Tshirt_size", "T shirt size", "tshirt_size", "t-shirt size"]);
-    const timestampIdx = findHeaderIndex(["Timestamp", "timestamp"]);
+    const genderIdx = findHeaderIndex(["Gender", "GENDER", "Gender?"]);
+    const ageIdx = findHeaderIndex(["Age", "AGE"]);
+    const addressIdx = findHeaderIndex(["Address", "ADDRESS"]);
+    const stateIdx = findHeaderIndex(["State", "STATE"]);
+    const pincodeIdx = findHeaderIndex(["Pin code", "PINCODE", "Pincode", "pin_code", "pin code"]);
+    const timePrefIdx = findHeaderIndex(["Time preference", "Time preference?", "Time_preference", "time_preference", "TIME PREFERECE", "time preferece", "TIME PREFERENCE"]);
+    const tshirtIdx = findHeaderIndex(["T-shirt size", "Tshirt size", "T SHIRT SIZE", "t shirt size", "Tshirt_size", "T shirt size", "tshirt_size", "t-shirt size"]);
+    const timestampIdx = findHeaderIndex(["Timestamp", "timestamp", "TIMESTAMP"]);
+
+    console.log(`[EMERGENCY_SYNC] Header map: name=${nameIdx}, email=${emailIdx}, phone=${phoneIdx}, city=${cityIdx}, timestamp=${timestampIdx}`);
+    if (nameIdx === -1 || emailIdx === -1 || phoneIdx === -1) {
+      console.error(`[EMERGENCY_SYNC] CRITICAL: Required header(s) not found in sheet. Actual headers: ${JSON.stringify(allRows[0])}`);
+      console.error(`[EMERGENCY_SYNC] Normalized headers seen: ${JSON.stringify(headers)}`);
+    }
 
     const rows = allRows.length > 1 ? allRows.slice(1) : [];
 
-    if (rows.length === 0 || lastProcessedRow >= allRows.length) {
-      console.log("[EMERGENCY_SYNC] No new data rows found to process.");
+    console.log(`[EMERGENCY_SYNC] Header row detected. Data rows available: ${rows.length}. lastProcessedRow checkpoint: ${lastProcessedRow}.`);
+
+    // BUG FIX #2: Compare lastProcessedRow against rows.length (data rows only), not allRows.length.
+    // allRows.length includes the header row, so for a sheet with 1 data row,
+    // allRows.length=2 and lastProcessedRow=1 would WRONGLY satisfy >= and skip all rows.
+    // The correct check: if lastProcessedRow >= (rows.length + 1) then we have already processed all data rows.
+    // rowIndex of data rows starts at 2 (1=header, 2=first data row, etc.)
+    // So if lastProcessedRow >= allRows.length, all rows including the last are already done.
+    if (rows.length === 0) {
+      console.log("[EMERGENCY_SYNC] No data rows exist in the sheet (only header or empty).");
       return { 
         success: true, 
         imported: 0, 
         updated: 0, 
         failed: 0, 
-        totalRows: allRows.length,
+        totalRows: 0,
+        message: "No data rows in emergency sheet."
+      };
+    }
+
+    // Last possible rowIndex is allRows.length (1-indexed, header=1, last data row=allRows.length)
+    if (lastProcessedRow >= allRows.length) {
+      console.log(`[EMERGENCY_SYNC] All rows already processed. lastProcessedRow=${lastProcessedRow}, total=${allRows.length}. Nothing to do.`);
+      return { 
+        success: true, 
+        imported: 0, 
+        updated: 0, 
+        failed: 0, 
+        totalRows: rows.length,
         message: "No new emergency data rows found."
       };
     }

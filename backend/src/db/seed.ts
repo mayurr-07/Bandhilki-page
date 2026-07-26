@@ -96,6 +96,16 @@ async function seed() {
     await db.query("DELETE FROM users");
     console.log("🗑️  Cleared existing users\n");
 
+    // Reset sync checkpoints
+    await db.query(`
+      UPDATE admin_settings
+      SET google_last_processed_row = 1,
+          google_last_processed_timestamp = NULL,
+          emergency_last_processed_row = 1,
+          emergency_last_processed_timestamp = NULL
+    `);
+    console.log("🔄 Reset sync checkpoints in admin_settings\n");
+
     let inserted = 0;
 
     for (const user of seedUsers) {

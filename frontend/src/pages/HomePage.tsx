@@ -325,7 +325,7 @@ export function HomePage() {
           <div className="hidden items-center gap-4 lg:flex">
             <Link 
               to={hubRoute} 
-              className="rounded-2xl border border-white/10 bg-white/[0.04] px-5 py-2.5 text-xs font-bold uppercase tracking-widest text-zinc-300 transition hover:bg-white/[0.09] hover:text-white"
+              className="rounded-2xl bg-gradient-to-r from-rose-600 via-red-500 to-fuchsia-600 px-6 py-2.5 text-xs font-bold uppercase tracking-widest text-white shadow-[0_0_25px_rgba(244,63,94,0.3)] transition hover:shadow-[0_0_45px_rgba(244,63,94,0.45)] hover:-translate-y-0.5"
             >
               Admin Hub
             </Link>

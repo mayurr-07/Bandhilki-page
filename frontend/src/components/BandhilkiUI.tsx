@@ -920,6 +920,7 @@ export function DataTable<TData>({
     getSortedRowModel: getSortedRowModel(),
     getPaginationRowModel: getPaginationRowModel(),
     initialState: { pagination: { pageSize: 6 } },
+    autoResetPageIndex: false,
   });
 
   return (
@@ -968,8 +969,20 @@ export function DataTable<TData>({
           <PremiumButton size="sm" variant="outline" onClick={() => table.previousPage()} disabled={!table.getCanPreviousPage()} className="h-9 w-9 p-0 sm:h-10 sm:w-10 sm:px-4">
             <ChevronLeft className="h-4 w-4" />
           </PremiumButton>
-          <span className="px-1 text-[10px] uppercase tracking-[0.12em] text-zinc-500 sm:px-2 sm:text-xs sm:tracking-[0.16em]">
-            Page {table.getState().pagination.pageIndex + 1} / {table.getPageCount() || 1}
+          <span className="px-1 flex items-center gap-2 text-[10px] uppercase tracking-[0.12em] text-zinc-500 sm:px-2 sm:text-xs sm:tracking-[0.16em]">
+            Page 
+            <input
+              type="number"
+              min={1}
+              max={table.getPageCount() || 1}
+              value={table.getState().pagination.pageIndex + 1}
+              onChange={(e) => {
+                const page = e.target.value ? Number(e.target.value) - 1 : 0;
+                table.setPageIndex(page);
+              }}
+              className="h-8 w-16 rounded-xl border border-white/10 bg-white/[0.05] text-center text-white outline-none focus:border-rose-500/40"
+            />
+            / {table.getPageCount() || 1}
           </span>
           <PremiumButton size="sm" variant="outline" onClick={() => table.nextPage()} disabled={!table.getCanNextPage()} className="h-9 w-9 p-0 sm:h-10 sm:w-10 sm:px-4">
             <ChevronRight className="h-4 w-4" />

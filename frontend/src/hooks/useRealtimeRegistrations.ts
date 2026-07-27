@@ -3,7 +3,7 @@ import { useBandhilkiStore } from "../store/useBandhilkiStore";
 import { useAuthStore } from "../store/useAuthStore";
 import { fetchRegistrations, usersEqual } from "../services/neonApi";
 
-const ACTIVE_POLL_INTERVAL_MS = 5_000;   // 5 s when tab visible
+const ACTIVE_POLL_INTERVAL_MS = 10 * 60 * 1000;   // 10 minutes when tab visible
 const INACTIVE_POLL_INTERVAL_MS = 30_000; // 30 s when tab hidden
 
 /**

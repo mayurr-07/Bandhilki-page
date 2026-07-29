@@ -286,6 +286,14 @@ export async function syncGoogleSheet() {
           }
         }
 
+        let registeredAt: Date = new Date();
+        if (rawTimestamp) {
+          const parsedDate = new Date(rawTimestamp);
+          if (!isNaN(parsedDate.getTime())) {
+            registeredAt = parsedDate;
+          }
+        }
+
         // 6. Duplicate Detection (Email or Phone)
         const existing = await db.query(
           "SELECT id FROM users WHERE email = $1 OR mobile = $2 LIMIT 1",
@@ -311,10 +319,10 @@ export async function syncGoogleSheet() {
         const insertResult = await db.query(
           `INSERT INTO users (
             name, email, mobile, city, organization, gender, status, source,
-            age, address, state, pincode, time_preference, tshirt_size
-          ) VALUES ($1, $2, $3, $4, $5, $6, 'registration', 'google_form', $7, $8, $9, $10, $11, $12)
+            age, address, state, pincode, time_preference, tshirt_size, registered_at, created_at
+          ) VALUES ($1, $2, $3, $4, $5, $6, 'registration', 'google_form', $7, $8, $9, $10, $11, $12, $13, $13)
           RETURNING id`,
-          [name, email, mobile, city, organization, gender, age, address, state, pincode, timePreference, tshirtSize]
+          [name, email, mobile, city, organization, gender, age, address, state, pincode, timePreference, tshirtSize, registeredAt]
         );
 
         const newId = insertResult.rows[0]?.id;

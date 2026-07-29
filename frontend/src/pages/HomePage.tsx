@@ -426,7 +426,7 @@ export function HomePage() {
                   className="group relative flex flex-col items-center gap-1 transition-all duration-300"
                 >
                   <p className="text-[20px] font-bold text-[#F7F5F2] drop-shadow-[0_0_10px_rgba(247,245,242,0.1)] sm:text-[24px]">
-                    Mayur Rayphale
+                    Yash Rayphale
                   </p>
                   <p className="text-[10px] font-medium uppercase tracking-[2px] text-[#D8B66A]/70 sm:text-[11px]">
                     Developer

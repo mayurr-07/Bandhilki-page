@@ -337,8 +337,8 @@ export async function syncGoogleEmergencySheet() {
             `INSERT INTO users (
               name, email, mobile, city, organization, gender, status, source,
               age, address, state, pincode, time_preference, tshirt_size,
-              scan_time, scanned_by_name, scanned_at, qr_generated, email_sent, import_source
-            ) VALUES ($1, $2, $3, $4, $5, $6, 'present', 'emergency_form', $7, $8, $9, $10, $11, $12, $13, 'Emergency Registration', NOW(), false, false, $14)`,
+              scan_time, scanned_by_name, scanned_at, qr_generated, email_sent, import_source, registered_at, created_at
+            ) VALUES ($1, $2, $3, $4, $5, $6, 'present', 'emergency_form', $7, $8, $9, $10, $11, $12, $13, 'Emergency Registration', NOW(), false, false, $14, $13, $13)`,
             [name, email, mobile, city, organization, gender, age, address, state, pincode, timePreference, tshirtSize, scanTime, rowIdentifier]
           );
           importedCount++;

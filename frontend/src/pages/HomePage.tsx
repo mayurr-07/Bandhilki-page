@@ -426,10 +426,7 @@ export function HomePage() {
                   className="group relative flex flex-col items-center gap-1 transition-all duration-300"
                 >
                   <p className="text-[20px] font-bold text-[#F7F5F2] drop-shadow-[0_0_10px_rgba(247,245,242,0.1)] sm:text-[24px]">
-                    Yash Rayphale
-                  </p>
-                  <p className="text-[10px] font-medium uppercase tracking-[2px] text-[#D8B66A]/70 sm:text-[11px]">
-                    Developer
+                    Pritesh Mane
                   </p>
                   <div className="absolute -bottom-2 left-1/2 h-[1px] w-0 -translate-x-1/2 bg-[#F7F5F2]/30 transition-all duration-300 group-hover:w-full" />
                 </motion.div>
@@ -443,10 +440,7 @@ export function HomePage() {
                   className="group relative flex flex-col items-center gap-1 transition-all duration-300"
                 >
                   <p className="text-[20px] font-bold text-[#F7F5F2] drop-shadow-[0_0_10px_rgba(247,245,242,0.1)] sm:text-[24px]">
-                    Kiran Kshirsagar
-                  </p>
-                  <p className="text-[10px] font-medium uppercase tracking-[2px] text-[#D8B66A]/70 sm:text-[11px]">
-                    Guidance & Leadership
+                    Omkar Langhe
                   </p>
                   <div className="absolute -bottom-2 left-1/2 h-[1px] w-0 -translate-x-1/2 bg-[#F7F5F2]/30 transition-all duration-300 group-hover:w-full" />
                 </motion.div>

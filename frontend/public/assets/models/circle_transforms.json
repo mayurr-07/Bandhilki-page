@@ -1,0 +1,291 @@
+{
+  "version": "gate3-v3-watertight-bridged",
+  "source": "Blender Studio Human Base Meshes v1.4.1 \u2014 Hand  - Realistic (CC0 1.0) via approved Gate 2 study",
+  "masterGlb": "master_hand_final.glb",
+  "seamSmoothed": {
+    "method": "Deleted pinched z in [0.423, 0.439] seam+septum band, bridged outer rims cleanly, subdivided 2x, 10-pass cosine-windowed Laplacian smooth",
+    "windowZ": [
+      0.408,
+      0.456
+    ],
+    "nonManifoldEdges": 0,
+    "boundaryHoles": 0
+  },
+  "topology": {
+    "vertsPerHand": 15764,
+    "polysPerHand": 15853,
+    "quadsPerHand": 15671,
+    "trisPerHand": 182,
+    "ngonsPerHand": 0,
+    "nailPolysPerHand": 640,
+    "totalSceneQuads": 78355
+  },
+  "validation": {
+    "bvhOverlapsAllPairs": {},
+    "overlapCount": 0,
+    "connectionGapsMm": [
+      2.46,
+      2.46,
+      2.46,
+      2.46,
+      2.46
+    ],
+    "minClearanceMm": 2.46
+  },
+  "sculpture": {
+    "outerDiameterMm": 429.3,
+    "innerVoidDiameterMm": 171.7,
+    "voidRatio": 0.4,
+    "depthMm": 147.6,
+    "forearmExtensionMm": 90.0,
+    "poseParams": {
+      "I": [
+        54,
+        36,
+        20
+      ],
+      "M": [
+        44,
+        34,
+        22
+      ],
+      "R": [
+        38,
+        38,
+        22
+      ],
+      "K": [
+        32,
+        32,
+        20
+      ],
+      "T": [
+        32,
+        14,
+        14,
+        8
+      ]
+    },
+    "pinkySplayDeg": 1.5,
+    "palmarCreaseScale": 1.4,
+    "boundsSize": [
+      0.41665,
+      0.40464,
+      0.14762
+    ],
+    "maxExtent": 0.41665
+  },
+  "materialSlots": {
+    "body": "Bandhilki_Hand_Body",
+    "nail": "Bandhilki_Hand_Nail"
+  },
+  "instances": [
+    {
+      "index": 0,
+      "name": "Circle_Hand_0_Ivory",
+      "finish": "Ivory",
+      "position": [
+        0.064327,
+        -0.126098,
+        0.016348
+      ],
+      "quaternion": [
+        0.620369,
+        0.738351,
+        0.261089,
+        0.042571
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "material": {
+        "bodyColor": "#F5F0E6",
+        "bodyRoughness": 0.48,
+        "bodyMetalness": 0.05,
+        "bodyBumpScale": 0.0005,
+        "nailColor": "#FCF8F0",
+        "nailRoughness": 0.22,
+        "nailMetalness": 0.08
+      },
+      "clearanceToNextMm": 2.46
+    },
+    {
+      "index": 1,
+      "name": "Circle_Hand_1_Orange",
+      "finish": "Orange",
+      "position": [
+        0.128483,
+        0.013856,
+        0.016348
+      ],
+      "quaternion": [
+        -0.067897,
+        -0.961982,
+        -0.236249,
+        0.119024
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "material": {
+        "bodyColor": "#FF681F",
+        "bodyRoughness": 0.39,
+        "bodyMetalness": 0.24,
+        "bodyBumpScale": 0.0004,
+        "nailColor": "#FF9154",
+        "nailRoughness": 0.18,
+        "nailMetalness": 0.32
+      },
+      "clearanceToNextMm": 2.46
+    },
+    {
+      "index": 2,
+      "name": "Circle_Hand_2_Gold",
+      "finish": "Gold",
+      "position": [
+        0.015204,
+        0.11812,
+        0.016348
+      ],
+      "quaternion": [
+        0.510509,
+        -0.818169,
+        -0.121169,
+        0.235155
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "material": {
+        "bodyColor": "#FFC247",
+        "bodyRoughness": 0.27,
+        "bodyMetalness": 0.78,
+        "bodyBumpScale": 0.0003,
+        "nailColor": "#FFE1A3",
+        "nailRoughness": 0.15,
+        "nailMetalness": 0.9
+      },
+      "clearanceToNextMm": 2.46
+    },
+    {
+      "index": 3,
+      "name": "Circle_Hand_3_Ivory",
+      "finish": "Ivory",
+      "position": [
+        -0.118962,
+        0.042605,
+        0.016348
+      ],
+      "quaternion": [
+        0.893918,
+        -0.361843,
+        0.040193,
+        0.261466
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "material": {
+        "bodyColor": "#F5F0E6",
+        "bodyRoughness": 0.48,
+        "bodyMetalness": 0.05,
+        "bodyBumpScale": 0.0005,
+        "nailColor": "#FCF8F0",
+        "nailRoughness": 0.22,
+        "nailMetalness": 0.08
+      },
+      "clearanceToNextMm": 2.46
+    },
+    {
+      "index": 4,
+      "name": "Circle_Hand_4_Orange",
+      "finish": "Orange",
+      "position": [
+        -0.088602,
+        -0.10833,
+        0.016348
+      ],
+      "quaternion": [
+        0.935881,
+        0.232695,
+        0.186203,
+        0.187905
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "material": {
+        "bodyColor": "#FF681F",
+        "bodyRoughness": 0.39,
+        "bodyMetalness": 0.24,
+        "bodyBumpScale": 0.0004,
+        "nailColor": "#FF9154",
+        "nailRoughness": 0.18,
+        "nailMetalness": 0.32
+      },
+      "clearanceToNextMm": 2.46
+    }
+  ],
+  "connections": [
+    {
+      "index": 0,
+      "label": "Hand 0 (Ivory) \u2192 Hand 1 (Orange)",
+      "center": [
+        0.10767,
+        -0.10658,
+        -0.01123
+      ],
+      "minGapMm": 2.46
+    },
+    {
+      "index": 1,
+      "label": "Hand 1 (Orange) \u2192 Hand 2 (Gold)",
+      "center": [
+        0.12332,
+        0.06111,
+        -0.01123
+      ],
+      "minGapMm": 2.46
+    },
+    {
+      "index": 2,
+      "label": "Hand 2 (Gold) \u2192 Hand 3 (Ivory)",
+      "center": [
+        -0.03133,
+        0.12781,
+        -0.01123
+      ],
+      "minGapMm": 2.46
+    },
+    {
+      "index": 3,
+      "label": "Hand 3 (Ivory) \u2192 Hand 4 (Orange)",
+      "center": [
+        -0.14256,
+        0.00134,
+        -0.01123
+      ],
+      "minGapMm": 2.46
+    },
+    {
+      "index": 4,
+      "label": "Hand 4 (Orange) \u2192 Hand 0 (Ivory)",
+      "center": [
+        -0.05665,
+        -0.14352,
+        -0.01123
+      ],
+      "minGapMm": 2.46
+    }
+  ]
+}

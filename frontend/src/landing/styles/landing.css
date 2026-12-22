@@ -1,0 +1,259 @@
+/* ==========================================================================
+   BANDHILKI — COMPLETE CREATIVE REDESIGN
+   Scoped design system under `.bk-experience` so existing authenticated routes
+   (/login, /dashboard, /scanner, etc.) remain completely untouched.
+   ========================================================================== */
+
+.bk-experience {
+  /* Core Brand Tokens */
+  --bk-obsidian: #0D0D0B;
+  --bk-charcoal: #191713;
+  --bk-warm-black: #191916;
+  --bk-ivory: #F5F0E6;
+  --bk-ivory-deep: #E8DEC9;
+  --bk-orange: #FF681F;
+  --bk-yellow: #FFC247;
+  --bk-burnt: #B94317;
+  --bk-stone: #918B80;
+  --bk-white: #F7F5EF;
+  --bk-ink: #12110E;
+  --bk-ink-soft: #4F493F;
+
+  /* Fonts */
+  --bk-display: "Space Grotesk", "Manrope", system-ui, sans-serif;
+  --bk-body: "Manrope", system-ui, -apple-system, sans-serif;
+  --bk-mr-display: "Tiro Devanagari Marathi", "Mukta", "Noto Sans Devanagari", serif;
+  --bk-mr-body: "Mukta", "Noto Sans Devanagari", "Manrope", sans-serif;
+
+  position: relative;
+  z-index: 2;
+  min-height: 100vh;
+  overflow-x: clip;
+  background-color: var(--bk-obsidian);
+  color: var(--bk-white);
+  font-family: var(--bk-body);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+.bk-experience ::selection {
+  background-color: var(--bk-orange);
+  color: var(--bk-obsidian);
+}
+
+/* Display typography */
+.bk-font-display {
+  font-family: var(--bk-display);
+}
+
+.bk-font-mr-display {
+  font-family: var(--bk-mr-display);
+  font-weight: 400;
+}
+
+.bk-font-mr-body {
+  font-family: var(--bk-mr-body);
+}
+
+.bk-eyebrow {
+  font-family: var(--bk-display);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  line-height: 1.2;
+}
+
+/* Experimental hairline stroke display lettering */
+.bk-stroke-light {
+  color: transparent;
+  -webkit-text-stroke: 1.5px rgba(247, 245, 239, 0.78);
+}
+
+.bk-stroke-orange {
+  color: transparent;
+  -webkit-text-stroke: 1.5px #FF681F;
+}
+
+.bk-stroke-dark {
+  color: transparent;
+  -webkit-text-stroke: 1.5px rgba(18, 17, 14, 0.68);
+}
+
+/* Vertical editorial folio markers */
+.bk-vertical-text {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+}
+
+/* Tactile static film grain (zero animation CPU cost) */
+.bk-film-grain {
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 220 220' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.88' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.4'/%3E%3C/svg%3E");
+  background-size: 180px 180px;
+}
+
+/* Clip mask for crisp line reveals */
+.bk-mask-line {
+  overflow: hidden;
+  padding-bottom: 0.08em;
+  margin-bottom: -0.08em;
+}
+
+/* Kinetic marquee ribbons */
+@keyframes bk-marquee-left {
+  0% { transform: translate3d(0, 0, 0); }
+  100% { transform: translate3d(-50%, 0, 0); }
+}
+
+@keyframes bk-marquee-right {
+  0% { transform: translate3d(-50%, 0, 0); }
+  100% { transform: translate3d(0, 0, 0); }
+}
+
+.bk-marquee-track-left {
+  display: flex;
+  width: max-content;
+  animation: bk-marquee-left 34s linear infinite;
+}
+
+.bk-marquee-track-right {
+  display: flex;
+  width: max-content;
+  animation: bk-marquee-right 38s linear infinite;
+}
+
+.bk-marquee-wrap:hover .bk-marquee-track-left,
+.bk-marquee-wrap:hover .bk-marquee-track-right {
+  animation-play-state: paused;
+}
+
+/* Subtle editorial link underline */
+.bk-underline {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.bk-underline::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -4px;
+  height: 1px;
+  background-color: currentColor;
+  transform: scaleX(0);
+  transform-origin: right center;
+  transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.bk-underline:hover::after,
+.bk-underline:focus-visible::after {
+  transform: scaleX(1);
+  transform-origin: left center;
+}
+
+/* Analog film sprocket edge */
+.bk-film-sprockets {
+  background-image: repeating-linear-gradient(
+    90deg,
+    transparent 0 12px,
+    rgba(247, 245, 239, 0.14) 12px 20px,
+    transparent 20px 34px
+  );
+  height: 7px;
+}
+
+/* Horizontal scrollbar suppression */
+.bk-hide-scroll::-webkit-scrollbar {
+  display: none;
+}
+.bk-hide-scroll {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Precision focus rings */
+.bk-experience :focus-visible {
+  outline: 2px solid var(--bk-orange);
+  outline-offset: 4px;
+}
+
+/* Custom button surfaces */
+.bk-btn-ember {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.7rem;
+  background-color: #FF681F;
+  color: #0D0D0B;
+  font-family: var(--bk-display);
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  padding: 1.05rem 2rem;
+  border-radius: 9999px;
+  transition: background-color 0.28s ease, color 0.28s ease;
+}
+
+.bk-btn-ember:hover {
+  background-color: #FFC247;
+}
+
+.bk-btn-obsidian {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.7rem;
+  background-color: #0D0D0B;
+  color: #F5F0E6;
+  font-family: var(--bk-display);
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  padding: 1.1rem 2.2rem;
+  border-radius: 9999px;
+  transition: background-color 0.28s ease, color 0.28s ease;
+}
+
+.bk-btn-obsidian:hover {
+  background-color: #F5F0E6;
+  color: #0D0D0B;
+}
+
+.bk-btn-outline-light {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.7rem;
+  border: 1px solid rgba(247, 245, 239, 0.3);
+  color: #F7F5EF;
+  font-family: var(--bk-display);
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  padding: 1.05rem 2rem;
+  border-radius: 9999px;
+  transition: border-color 0.28s ease, color 0.28s ease, background-color 0.28s ease;
+}
+
+.bk-btn-outline-light:hover {
+  border-color: #FF681F;
+  background-color: rgba(255, 104, 31, 0.1);
+  color: #FFC247;
+}
+
+/* Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  .bk-marquee-track-left,
+  .bk-marquee-track-right {
+    animation: none;
+  }
+  .bk-experience * {
+    scroll-behavior: auto;
+  }
+}

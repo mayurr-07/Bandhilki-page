@@ -72,8 +72,7 @@ export function ProcessChapter() {
           </div>
 
           <h2 className="bk-font-display mt-6 text-[clamp(2rem,4.6vw,4.2rem)] font-medium uppercase leading-[0.95] tracking-[-0.04em]">
-            Six steps from <span className="bk-stroke-light">signal</span> to{" "}
-            <span className="text-[#FF681F]">arrival.</span>
+            How a gathering <span className="text-[#FF681F]">comes together.</span>
           </h2>
         </div>
 

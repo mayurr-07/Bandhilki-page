@@ -1,44 +1,45 @@
 import { useEffect, useRef, useState } from "react";
+import {
+  buildCinematicIntroTimeline,
+  createInitialIntroState,
+  getIntroDurations,
+  type IntroAnimState,
+  type IntroFraming,
+} from "../animations/cinematicIntroTimeline";
 import { loadCircleSculpture, type CircleSculptureHandle } from "../three/circleRig";
 import type { IntroPhase } from "../three/circleTypes";
 import { buildStudioEnvironment, type StudioEnvironmentHandle } from "../three/studioEnvironment";
 
+export interface HeroDomRefs {
+  title: React.RefObject<HTMLHeadingElement | null>;
+  marathi: React.RefObject<HTMLSpanElement | null>;
+  eyebrow: React.RefObject<HTMLDivElement | null>;
+  tagline: React.RefObject<HTMLParagraphElement | null>;
+  body: React.RefObject<HTMLParagraphElement | null>;
+  desktopCtas: React.RefObject<HTMLDivElement | null>;
+  mobileCtas: React.RefObject<HTMLDivElement | null>;
+  bottomBar: React.RefObject<HTMLDivElement | null>;
+  emberBg: React.RefObject<HTMLDivElement | null>;
+  backdrop: React.RefObject<HTMLDivElement | null>;
+  foreground: React.RefObject<HTMLDivElement | null>;
+}
+
 export interface BandhilkiKnotSceneProps {
-  /** Ref to the hero section for scroll-linked transform & offscreen pausing. */
   sectionRef: React.RefObject<HTMLElement | null>;
-  /** Synchronized reveal progress (0..1) and phase for HeroChapter & Navigation. */
+  domRefs: HeroDomRefs;
   onIntroState?: (state: { phase: IntroPhase; reveal: number }) => void;
 }
 
 const SESSION_KEY = "bk_circle_intro_seen_v1";
 const LOAD_TIMEOUT_MS = 18_000;
 
-const easeOutCubic = (t: number) => 1 - Math.pow(1 - t, 3);
-const easeInOutCubic = (t: number) =>
-  t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
-
-interface TimelineConfig {
-  p1End: number;
-  p2End: number;
-  p3End: number;
-  p4End: number;
-}
-
-interface Framing {
-  fov: number;
-  camZSettled: number;
-  camZArrival: number;
-  settledX: number;
-  settledY: number;
-  settledScale: number;
-  arrivalScale: number;
-}
 
 interface HeroDebugInfo {
   mode: string;
   phase: IntroPhase;
+  progress: number;
   isMobile: boolean;
   loadTimeMs: number;
   firstFrameMs: number;
@@ -54,6 +55,11 @@ interface HeroDebugInfo {
   scrollSkipped: boolean;
   reducedMotion: boolean;
   replayForced: boolean;
+  durationSec: number;
+  camDist: number;
+  camAzimuth: number;
+  keyAzimuth: number;
+  titleMorph: number;
   heroBoundsPx: {
     left: number;
     top: number;
@@ -69,11 +75,6 @@ declare global {
     __BK_HERO_DEBUG__?: HeroDebugInfo;
   }
 }
-
-const getTimeline = (isMobile: boolean): TimelineConfig =>
-  isMobile
-    ? { p1End: 0.70, p2End: 1.50, p3End: 2.60, p4End: 3.10 }
-    : { p1End: 0.90, p2End: 2.00, p3End: 3.40, p4End: 3.90 };
 
 const assetUrl = (relPath: string) => {
   const base =
@@ -92,32 +93,84 @@ function canCreateWebGL(forceDisabled: boolean): boolean {
   }
 }
 
+interface TitleFlipMetrics {
+  dx: number;
+  dy: number;
+  monScale: number;
+}
+
 /**
- * "THE CIRCLE OF BELONGING" — Production Persistent Scene & Preloader
+ * Measures the settled `<h1>BANDHILKI</h1>` resting rect once (with transforms
+ * cleared) to compute the exact GPU-composited FLIP offset & monumental scale.
+ */
+function measureTitleFlip(titleEl: HTMLHeadingElement | null, isMobile: boolean): TitleFlipMetrics {
+  if (!titleEl) return { dx: 0, dy: 0, monScale: 1 };
+  const prevTransform = titleEl.style.transform;
+  const prevTransition = titleEl.style.transition;
+  titleEl.style.transition = "none";
+  titleEl.style.transform = "none";
+  const r = titleEl.getBoundingClientRect();
+  titleEl.style.transform = prevTransform;
+  titleEl.style.transition = prevTransition;
+
+  const vw = window.innerWidth || 1440;
+  const vh = window.innerHeight || 900;
+  const settledCx = r.left + r.width / 2;
+  const settledCy = r.top + r.height / 2;
+
+  // Monumental centered target framed cleanly in the lower exhibition band below the sculpture
+  const targetCx = vw * 0.5;
+  const targetCy = isMobile ? vh * 0.79 : vh * 0.83;
+  const maxWidth = isMobile ? vw * 0.78 : vw * 0.54;
+  const rawScale = maxWidth / Math.max(r.width, 1);
+  const monScale = isMobile
+    ? Math.max(1.06, Math.min(1.24, rawScale))
+    : Math.max(1.18, Math.min(1.62, rawScale));
+
+  return {
+    dx: targetCx - settledCx,
+    dy: targetCy - settledCy,
+    monScale,
+  };
+}
+
+function setRevealStyle(el: HTMLElement | null, amount: number, liftPx = 18) {
+  if (!el) return;
+  const clamped = clamp01(amount);
+  el.style.opacity = clamped.toFixed(3);
+  if (clamped >= 0.999) {
+    el.style.transform = "";
+  } else {
+    const y = (1 - clamped) * liftPx;
+    el.style.transform = `translate3d(0, ${y.toFixed(2)}px, 0)`;
+  }
+}
+
+/**
+ * "THE CIRCLE OF BELONGING" — Production Cinematic Introduction & Persistent Scene
  *
  * One WebGLRenderer, one Scene, one PerspectiveCamera, one <canvas>, one locked
- * five-hand root group sharing a single master-hand GLB geometry (`master_hand_final.glb`)
- * across five separate material instances (Ivory -> Orange -> Gold -> Ivory -> Orange).
- *
- * Seamlessly runs the four-phase cinematic opening (Arrival -> Movement ->
- * Transformation -> Settlement) and transitions into the settled hero composition
- * with zero unmount, zero context loss, and zero layout shift.
+ * five-hand root group sharing a single master-hand GLB (`master_hand_final.glb`),
+ * and ONE coordinated GSAP master timeline choreographing camera orbit, light sweep,
+ * aperture ember, shared `<h1>BANDHILKI</h1>` monumental -> hero morph, and UI reveals.
  */
 export function BandhilkiKnotScene({
   sectionRef,
+  domRefs,
   onIntroState,
 }: BandhilkiKnotSceneProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const skipBtnRef = useRef<HTMLButtonElement | null>(null);
   const onIntroStateRef = useRef(onIntroState);
   onIntroStateRef.current = onIntroState;
+  const domRefsRef = useRef(domRefs);
+  domRefsRef.current = domRefs;
 
   const [fallbackReason, setFallbackReason] = useState<string | null>(null);
   const [isReducedFallback, setIsReducedFallback] = useState(false);
   const [showSkip, setShowSkip] = useState(false);
   const [overlayMode, setOverlayMode] = useState(true);
   const [canvasReady, setCanvasReady] = useState(false);
-  const [vignetteOpacity, setVignetteOpacity] = useState(0.58);
   const [skipAction, setSkipAction] = useState<(() => void) | null>(null);
 
   useEffect(() => {
@@ -147,10 +200,12 @@ export function BandhilkiKnotScene({
     const scrollAlreadyMoved = window.scrollY > 40;
     const isMobileInit = window.innerWidth < 768;
     const startSettled = !replayForced && (sessionAlreadySeen || scrollAlreadyMoved);
+    const durations = getIntroDurations(isMobileInit);
 
     const debug: HeroDebugInfo = {
       mode: "webgl",
       phase: "preparing",
+      progress: startSettled ? 1 : 0,
       isMobile: isMobileInit,
       loadTimeMs: 0,
       firstFrameMs: 0,
@@ -166,6 +221,11 @@ export function BandhilkiKnotScene({
       scrollSkipped: scrollAlreadyMoved,
       reducedMotion: prefersReduced,
       replayForced,
+      durationSec: durations.heroEnd,
+      camDist: 0,
+      camAzimuth: 0,
+      keyAzimuth: 0,
+      titleMorph: startSettled ? 1 : 0,
       heroBoundsPx: null,
     };
     window.__BK_HERO_DEBUG__ = debug;
@@ -183,6 +243,55 @@ export function BandhilkiKnotScene({
       onIntroStateRef.current?.({ phase, reveal });
     };
 
+    const applyDomSettled = () => {
+      const refs = domRefsRef.current;
+      if (refs.title.current) {
+        refs.title.current.style.opacity = "1";
+        refs.title.current.style.transform = "";
+        refs.title.current.style.textShadow = "";
+        refs.title.current.style.transformOrigin = "";
+      }
+      setRevealStyle(refs.marathi.current, 1);
+      setRevealStyle(refs.eyebrow.current, 1);
+      setRevealStyle(refs.tagline.current, 1);
+      setRevealStyle(refs.body.current, 1);
+      setRevealStyle(refs.desktopCtas.current, 1);
+      setRevealStyle(refs.mobileCtas.current, 1);
+      setRevealStyle(refs.bottomBar.current, 1);
+      if (refs.backdrop.current) refs.backdrop.current.style.opacity = "0";
+      if (refs.emberBg.current) {
+        const mob = window.innerWidth < 768;
+        refs.emberBg.current.style.background = mob
+          ? "radial-gradient(ellipse 72% 44% at 50% 49%, rgba(255,104,31,0.14) 0%, rgba(185,67,23,0.04) 48%, transparent 76%)"
+          : "radial-gradient(ellipse 58% 62% at 75% 48%, rgba(255,104,31,0.16) 0%, rgba(185,67,23,0.05) 44%, transparent 74%)";
+        refs.emberBg.current.style.opacity = "1";
+        refs.emberBg.current.style.transform = "";
+        refs.emberBg.current.style.position = "absolute";
+        refs.emberBg.current.style.zIndex = "0";
+      }
+    };
+
+    const applyDomVoid = () => {
+      const refs = domRefsRef.current;
+      if (refs.title.current) {
+        refs.title.current.style.opacity = "0";
+        refs.title.current.style.transformOrigin = "center center";
+      }
+      setRevealStyle(refs.marathi.current, 0);
+      setRevealStyle(refs.eyebrow.current, 0);
+      setRevealStyle(refs.tagline.current, 0);
+      setRevealStyle(refs.body.current, 0);
+      setRevealStyle(refs.desktopCtas.current, 0);
+      setRevealStyle(refs.mobileCtas.current, 0);
+      setRevealStyle(refs.bottomBar.current, 0);
+      if (refs.backdrop.current) refs.backdrop.current.style.opacity = "1";
+      if (refs.emberBg.current) {
+        refs.emberBg.current.style.position = "fixed";
+        refs.emberBg.current.style.zIndex = "75";
+        refs.emberBg.current.style.opacity = "0.18";
+      }
+    };
+
     const enterFallback = (reason: string, reduced: boolean) => {
       debug.mode = reduced ? "reduced-motion-static" : "fallback-image";
       debug.fallbackReason = reason;
@@ -190,9 +299,9 @@ export function BandhilkiKnotScene({
       setFallbackReason(reason);
       setShowSkip(false);
       setOverlayMode(false);
-      setVignetteOpacity(0.28);
       markSeen();
       document.body.style.overflow = "";
+      applyDomSettled();
       emitState("fallback", 1);
     };
 
@@ -208,17 +317,19 @@ export function BandhilkiKnotScene({
 
     let disposed = false;
     let rafId = 0;
-    let cleanup = () => {};
+    let cleanup = () => { };
     const prevOverflow = document.body.style.overflow;
 
     if (!startSettled) {
       document.body.style.overflow = "hidden";
       setOverlayMode(true);
       setShowSkip(true);
+      applyDomVoid();
       emitState("preparing", 0);
     } else {
       setOverlayMode(false);
       setShowSkip(false);
+      applyDomSettled();
       emitState("settled", 1);
     }
 
@@ -231,57 +342,68 @@ export function BandhilkiKnotScene({
         const THREE = await import("three");
         if (disposed || !containerRef.current) return;
 
-        const computeFraming = (w: number, h: number): Framing => {
+        const computeFraming = (w: number, h: number): IntroFraming => {
           const mob = w < 768;
           const aspect = Math.max(0.45, w / Math.max(h, 1));
           const fov = mob ? 34 : 30;
           const vHalf = Math.tan(THREE.MathUtils.degToRad(fov / 2));
 
           if (mob) {
-            const camZ = 4.95;
+            const camZ = 4.90;
             const visH = 2 * camZ * vHalf;
             const visW = visH * aspect;
-            const targetDiameter = Math.min(visW * 0.78, visH * 0.44);
+            // Deliberate art-book cover: generous, completely unclipped hands clear of top & bottom text
+            const targetDiameter = Math.min(visW * 0.78, visH * 0.39);
             const settledScale = targetDiameter / 2.0;
-            const settledY = -visH * 0.035;
-            const arrivalScale = Math.min((visH * 1.42) / 2.0, (visW * 1.72) / 2.0);
+            const settledY = visH * 0.032;
+            const monumentScale = Math.min((visH * 1.18) / 2.0, (visW * 1.56) / 2.0);
+            const connectionScale = monumentScale * 0.68;
             return {
               fov,
               camZSettled: camZ,
-              camZArrival: 4.10,
+              camZVoid: 3.75,
+              camZMonument: 4.18,
+              camZConnection: 4.65,
               settledX: 0,
               settledY,
               settledScale,
-              arrivalScale,
+              monumentScale,
+              connectionScale,
             };
           }
 
-          // Desktop split composition: slightly tightened settledScale (0.62 H)
-          // guarantees even the rotated 3D Box3 stays clear of top nav & left copy!
-          const camZ = aspect < 1.5 ? 5.65 : 5.35;
+          // Monumental Exhibition Bleed: breaks the conventional 50/50 split.
+          // Sculpture dominates the right two-thirds and bleeds subtly past the far-right edge
+          // while preserving full anatomical clarity and deep left-side editorial negative space.
+          const isShortDesktop = h <= 780;
+          const camZ = aspect < 1.5 ? 5.35 : 5.10;
           const visH = 2 * camZ * vHalf;
           const visW = visH * aspect;
-          const targetDiameter = Math.min(visH * 0.62, visW * 0.41);
+          const targetDiameter = isShortDesktop ? visH * 0.84 : visH * 0.90;
           const settledScale = targetDiameter / 2.0;
-          const settledX = visW * 0.228;
-          const settledY = -visH * 0.025;
-          const arrivalScale = (visH * 1.40) / 2.0;
+          const settledX = isShortDesktop ? visW * 0.275 : visW * 0.258;
+          const settledY = -visH * 0.015;
+          const monumentScale = (visH * 1.24) / 2.0;
+          const connectionScale = (visH * 0.76) / 2.0;
           return {
             fov,
             camZSettled: camZ,
-            camZArrival: 4.25,
+            camZVoid: 3.65,
+            camZMonument: 4.28,
+            camZConnection: 4.90,
             settledX,
             settledY,
             settledScale,
-            arrivalScale,
+            monumentScale,
+            connectionScale,
           };
         };
 
         const width = window.innerWidth;
         const height = window.innerHeight;
         const isMobile = width < 768;
-        const cfg = getTimeline(isMobile);
         let fr = computeFraming(width, height);
+        let flip = measureTitleFlip(domRefsRef.current.title.current, isMobile);
 
         const renderer = new THREE.WebGLRenderer({
           antialias: true,
@@ -295,19 +417,18 @@ export function BandhilkiKnotScene({
         renderer.outputColorSpace = THREE.SRGBColorSpace;
         renderer.shadowMap.enabled = !isMobile;
         renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.setClearColor(0x0d0d0b, 0);
         renderer.domElement.style.display = "block";
         renderer.domElement.style.width = "100%";
         renderer.domElement.style.height = "100%";
         renderer.domElement.setAttribute("aria-hidden", "true");
-        mountNode!.appendChild(renderer.domElement);
+        hostNode.appendChild(renderer.domElement);
 
         const scene = new THREE.Scene();
-        scene.background = new THREE.Color("#0D0D0B");
+        // Transparent canvas over Obsidian backdrop so the shared <h1> renders crisply above during Phase 04
+        scene.background = null;
 
         const camera = new THREE.PerspectiveCamera(fr.fov, width / height, 0.05, 40);
-        camera.position.set(0, 0, startSettled ? fr.camZSettled : fr.camZArrival);
-        camera.lookAt(0, 0, 0);
-
         envHandle = buildStudioEnvironment(renderer, scene, isMobile);
 
         const ac = new AbortController();
@@ -339,144 +460,112 @@ export function BandhilkiKnotScene({
         debug.sharedGeometries = sculpture.sharedGeometryCount;
         debug.materialInstances = sculpture.materialInstanceCount;
 
-        const evaluatePose = (
-          t: number,
+        const animState: IntroAnimState = createInitialIntroState(fr, startSettled, isMobile);
+        const vignetteEl = vignetteRef.current;
+
+        const applyFrameToSceneAndDom = (
+          s: IntroAnimState,
           idleElapsed: number,
           ptrX: number,
           ptrY: number,
-          scrollP: number
+          scrollP: number,
+          settledMode: boolean
         ) => {
-          const { p1End, p2End, p3End, p4End } = cfg;
-          const rotZStart = -0.34;
-          const rotZ1 = 0.0;
-          const rotZ2 = 0.56;
-          const rotZ3 = 1.06;
-          const rotZSettled = 1.22;
-
-          if (t <= p1End) {
-            const u = easeOutCubic(clamp01(t / p1End));
-            return {
-              x: 0,
-              y: 0,
-              scale: lerp(fr.arrivalScale * 1.08, fr.arrivalScale, u),
-              rx: lerp(0.16, 0.08, u),
-              ry: lerp(-0.18, -0.06, u),
-              rz: lerp(rotZStart, rotZ1, u),
-              camZ: lerp(fr.camZArrival * 0.94, fr.camZArrival, u),
-              keyI: lerp(0.35, 2.85, u),
-              rimI: lerp(0.20, 1.50, u),
-              keyA: lerp(-0.35, 0.0, u),
-              vig: lerp(0.86, 0.58, u),
-              reveal: 0,
-              phase: "arrival" as IntroPhase,
-            };
-          }
-
-          if (t <= p2End) {
-            const u = clamp01((t - p1End) / (p2End - p1End));
-            const s = easeInOutCubic(u);
-            return {
-              x: 0,
-              y: 0,
-              scale: lerp(fr.arrivalScale, fr.arrivalScale * 0.94, s),
-              rx: lerp(0.08, -0.10, Math.sin(u * Math.PI * 0.7)),
-              ry: lerp(-0.06, 0.16, Math.sin(u * Math.PI * 0.85)),
-              rz: lerp(rotZ1, rotZ2, s),
-              camZ: lerp(fr.camZArrival, fr.camZArrival + 0.18, s),
-              keyI: 2.85 + Math.sin(u * Math.PI) * 0.35,
-              rimI: 1.50 + Math.sin(u * Math.PI) * 0.20,
-              keyA: lerp(0.0, 0.72, u),
-              vig: lerp(0.58, 0.50, s),
-              reveal: 0,
-              phase: "movement" as IntroPhase,
-            };
-          }
-
-          if (t <= p3End) {
-            const u = easeInOutCubic(clamp01((t - p2End) / (p3End - p2End)));
-            return {
-              x: lerp(0, fr.settledX, u),
-              y: lerp(0, fr.settledY, u),
-              scale: lerp(fr.arrivalScale * 0.94, fr.settledScale, u),
-              rx: lerp(-0.10, 0.08, u),
-              ry: lerp(0.16, -0.12, u),
-              rz: lerp(rotZ2, rotZ3, u),
-              camZ: lerp(fr.camZArrival + 0.18, fr.camZSettled, u),
-              keyI: lerp(2.85, 2.75, u),
-              rimI: lerp(1.50, 1.40, u),
-              keyA: lerp(0.72, 0.18, u),
-              vig: lerp(0.50, 0.34, u),
-              reveal: clamp01((u - 0.58) / 0.42),
-              phase: "transition" as IntroPhase,
-            };
-          }
-
-          if (t < p4End) {
-            const u = easeOutCubic(clamp01((t - p3End) / (p4End - p3End)));
-            return {
-              x: fr.settledX,
-              y: fr.settledY,
-              scale: fr.settledScale,
-              rx: lerp(0.08, 0.05, u) + ptrY * 0.12 * u,
-              ry: lerp(-0.12, -0.06, u) + ptrX * 0.18 * u,
-              rz: lerp(rotZ3, rotZSettled, u),
-              camZ: fr.camZSettled,
-              keyI: 2.75,
-              rimI: 1.40,
-              keyA: 0.18,
-              vig: 0.34,
-              reveal: lerp(0.42, 1.0, u),
-              phase: "settlement" as IntroPhase,
-            };
-          }
-
-          // Settled living state + subtle scroll handoff into Ch. 01
-          return {
-            x: fr.settledX - scrollP * (isMobile ? 0 : 0.14),
-            y: fr.settledY + scrollP * 0.24,
-            scale: fr.settledScale * (1 + scrollP * 0.08),
-            rx: 0.05 + ptrY * 0.14 + scrollP * 0.24,
-            ry: -0.06 + ptrX * 0.20 + scrollP * 0.36,
-            rz: rotZSettled + idleElapsed * 0.042 + scrollP * 0.22,
-            camZ: fr.camZSettled,
-            keyI: 2.75,
-            rimI: 1.40,
-            keyA: 0.18,
-            vig: 0.34,
-            reveal: 1,
-            phase: "settled" as IntroPhase,
-          };
-        };
-
-        let lastPhase: IntroPhase = startSettled ? "settled" : "preparing";
-        let lastReveal = startSettled ? 1 : 0;
-        let lastVig = startSettled ? 0.34 : 0.58;
-
-        const applyPose = (p: ReturnType<typeof evaluatePose>) => {
           if (!sculpture || !envHandle) return;
-          sculpture.root.position.set(p.x, p.y, 0);
-          sculpture.root.scale.setScalar(p.scale);
-          sculpture.root.rotation.set(p.rx, p.ry, p.rz);
-          camera.position.set(0, 0, p.camZ);
-          camera.lookAt(0, 0, 0);
-          envHandle.lights.key.intensity = p.keyI;
-          envHandle.lights.rim.intensity = p.rimI;
+
+          // 1. Sculpture transform (ONE locked root assembly — never breaks wrist grips)
+          const sx = settledMode ? fr.settledX - scrollP * (isMobile ? 0 : 0.14) : s.sculptureX;
+          const sy = settledMode ? fr.settledY + scrollP * 0.24 : s.sculptureY;
+          const sc = settledMode ? fr.settledScale * (1 + scrollP * 0.08) : s.sculptureScale;
+          const rx = settledMode
+            ? (isMobile ? 0.05 : 0.08) + ptrY * 0.14 + scrollP * 0.24
+            : s.sculptureRx;
+          const ry = settledMode
+            ? (isMobile ? -0.06 : -0.13) + ptrX * 0.20 + scrollP * 0.36
+            : s.sculptureRy;
+          const rz = settledMode
+            ? (isMobile ? 1.22 : 1.25) + idleElapsed * 0.042 + scrollP * 0.22
+            : s.sculptureRz;
+
+          sculpture.root.position.set(sx, sy, s.sculptureZ);
+          sculpture.root.scale.setScalar(sc);
+          sculpture.root.rotation.set(rx, ry, rz);
+
+          // 2. Camera spherical orbit around origin
+          const dist = settledMode ? fr.camZSettled : s.camDist;
+          const az = settledMode ? (isMobile ? 0 : -0.05) : s.camAzimuth;
+          const el = settledMode ? 0 : s.camElevation;
+          const cx = dist * Math.sin(az) * Math.cos(el);
+          const cy = dist * Math.sin(el);
+          const cz = dist * Math.cos(az) * Math.cos(el);
+          camera.position.set(cx, cy, cz);
+          camera.lookAt(s.lookAtX, s.lookAtY, 0);
+
+          // 3. Studio lighting sweep across Ivory, Orange, Gold surfaces
+          scene.environmentIntensity = s.envIntensity;
+          envHandle.lights.ambient.intensity = s.ambientIntensity;
+          envHandle.lights.key.intensity = s.keyIntensity;
           envHandle.lights.key.position.set(
-            Math.cos(p.keyA) * 6.5,
-            4.5,
-            Math.sin(p.keyA) * 5.2 + 4.2
+            Math.cos(s.keyAzimuth) * 7.2,
+            Math.sin(s.keyElevation) * 6.8 + 1.5,
+            Math.sin(s.keyAzimuth) * 6.4 + 3.2
           );
+          envHandle.lights.rim.intensity = s.rimIntensity;
+          envHandle.lights.fill.intensity = s.fillIntensity;
+          envHandle.lights.ember.intensity = s.emberIntensity;
+          envHandle.lights.ember.position.set(sx * 0.9, sy * 0.9, -2.5);
 
-          if (Math.abs(p.vig - lastVig) > 0.02) {
-            lastVig = p.vig;
-            setVignetteOpacity(p.vig);
+          // 4. DOM layers synchronized to the exact same master timeline frame
+          const refs = domRefsRef.current;
+          if (!settledMode) {
+            if (refs.backdrop.current) {
+              refs.backdrop.current.style.opacity = s.backdropOpacity.toFixed(3);
+            }
+            if (vignetteEl) {
+              vignetteEl.style.opacity = s.vignetteOpacity.toFixed(3);
+            }
+            if (refs.emberBg.current) {
+              const rxPct = Math.round(52 * s.emberGlowScale);
+              const ryPct = Math.round(48 * s.emberGlowScale);
+              const alpha = (0.19 * s.emberGlowOpacity).toFixed(3);
+              const alphaOuter = (0.065 * s.emberGlowOpacity).toFixed(3);
+              refs.emberBg.current.style.opacity = "1";
+              refs.emberBg.current.style.background = `radial-gradient(ellipse ${rxPct}% ${ryPct}% at ${s.emberGlowX.toFixed(1)}% ${s.emberGlowY.toFixed(1)}%, rgba(255,104,31,${alpha}) 0%, rgba(185,67,23,${alphaOuter}) 48%, transparent 76%)`;
+            }
+
+            // Shared <h1> BANDHILKI monumental -> hero morph (single element, zero double title)
+            const titleEl = refs.title.current;
+            if (titleEl) {
+              const m = s.titleMorph;
+              const tx = lerp(flip.dx, 0, m);
+              const ty = lerp(flip.dy, 0, m);
+              const ts = lerp(flip.monScale, 1, m);
+              titleEl.style.opacity = s.titleOpacity.toFixed(3);
+              titleEl.style.transformOrigin = "center center";
+              if (m >= 0.999) {
+                titleEl.style.transform = "";
+                titleEl.style.textShadow = "";
+              } else {
+                titleEl.style.transform = `translate3d(${tx.toFixed(2)}px, ${ty.toFixed(2)}px, 0) scale(${ts.toFixed(4)})`;
+                const shadowAlpha = (1 - m) * 0.85;
+                titleEl.style.textShadow = `0 18px 54px rgba(13,13,11,${shadowAlpha.toFixed(3)})`;
+              }
+            }
+
+            setRevealStyle(refs.marathi.current, s.marathiReveal, 16);
+            setRevealStyle(refs.eyebrow.current, s.eyebrowReveal, 12);
+            setRevealStyle(refs.tagline.current, s.taglineReveal, 16);
+            setRevealStyle(refs.body.current, s.bodyReveal, 14);
+            setRevealStyle(refs.desktopCtas.current, s.ctaReveal, 16);
+            setRevealStyle(refs.mobileCtas.current, s.ctaReveal, 16);
+            setRevealStyle(refs.bottomBar.current, s.bottomBarReveal, 12);
           }
 
-          if (p.phase !== lastPhase || Math.abs(p.reveal - lastReveal) > 0.015) {
-            lastPhase = p.phase;
-            lastReveal = p.reveal;
-            emitState(p.phase, p.reveal);
-          }
+          debug.progress = Number(s.progress.toFixed(3));
+          debug.camDist = Number(dist.toFixed(3));
+          debug.camAzimuth = Number(az.toFixed(3));
+          debug.keyAzimuth = Number(s.keyAzimuth.toFixed(3));
+          debug.titleMorph = Number(s.titleMorph.toFixed(3));
         };
 
         const updateBounds = () => {
@@ -516,9 +605,18 @@ export function BandhilkiKnotScene({
           };
         };
 
-        // Pre-compile shaders & render 1 complete warm-up frame before reveal
+        // Pre-compile shaders & render warm-up frame before reveal
+        applyFrameToSceneAndDom(animState, 0, 0, 0, 0, startSettled);
         renderer.compile(scene, camera);
-        let timelineT = startSettled ? cfg.p4End : 0;
+        renderer.render(scene, camera);
+        debug.firstFrameMs = Math.round(performance.now() - t0);
+        debug.rendererGeometries = renderer.info.memory.geometries;
+        debug.rendererTextures = renderer.info.memory.textures;
+        debug.drawCalls = renderer.info.render.calls;
+        debug.triangles = renderer.info.render.triangles;
+        updateBounds();
+        setCanvasReady(true);
+
         let introComplete = startSettled;
         let idleStartPerf: number | null = startSettled ? performance.now() : null;
         let ptrTargetX = 0,
@@ -526,6 +624,7 @@ export function BandhilkiKnotScene({
           ptrCurX = 0,
           ptrCurY = 0;
         let scrollP = 0;
+        let lastNavEmit = startSettled ? 1 : 0;
 
         const updateScroll = () => {
           const el = sectionRef.current;
@@ -536,44 +635,50 @@ export function BandhilkiKnotScene({
         };
         updateScroll();
 
-        applyPose(evaluatePose(timelineT, 0, 0, 0, scrollP));
-        renderer.render(scene, camera);
-        debug.firstFrameMs = Math.round(performance.now() - t0);
-        debug.rendererGeometries = renderer.info.memory.geometries;
-        debug.rendererTextures = renderer.info.memory.textures;
-        debug.drawCalls = renderer.info.render.calls;
-        debug.triangles = renderer.info.render.triangles;
-        updateBounds();
-        setCanvasReady(true);
+        let masterTl: ReturnType<typeof buildCinematicIntroTimeline> | null = null;
 
-        const completeIntro = () => {
+        const finishIntro = () => {
           if (introComplete) return;
           introComplete = true;
-          timelineT = cfg.p4End;
+          masterTl?.kill();
+          masterTl = null;
+          Object.assign(animState, createInitialIntroState(fr, true, debug.isMobile));
           idleStartPerf = performance.now();
           markSeen();
           document.body.style.overflow = prevOverflow;
           setShowSkip(false);
           setOverlayMode(false);
-          setVignetteOpacity(0.34);
-          applyPose(evaluatePose(cfg.p4End + 0.01, 0, ptrCurX, ptrCurY, scrollP));
+          if (vignetteEl) vignetteEl.style.opacity = "0.32";
+          applyDomSettled();
+          applyFrameToSceneAndDom(animState, 0, ptrCurX, ptrCurY, scrollP, true);
           renderer.render(scene, camera);
           updateBounds();
           emitState("settled", 1);
         };
 
-        if (startSettled) {
+        if (!startSettled) {
+          emitState("void", 0);
+          masterTl = buildCinematicIntroTimeline({
+            state: animState,
+            framing: fr,
+            isMobile,
+            onPhaseChange: (phase) => {
+              debug.phase = phase;
+              if (phase !== "settled") {
+                onIntroStateRef.current?.({ phase, reveal: animState.navReveal });
+              }
+            },
+            onComplete: finishIntro,
+          });
+        } else {
           markSeen();
         }
 
-        const handleSkip = () => {
-          completeIntro();
-        };
-        setSkipAction(() => handleSkip);
+        setSkipAction(() => finishIntro);
 
         const onKeyDown = (e: KeyboardEvent) => {
           if (e.key === "Escape" && !introComplete) {
-            handleSkip();
+            finishIntro();
           }
         };
 
@@ -588,6 +693,7 @@ export function BandhilkiKnotScene({
           const h = window.innerHeight;
           const mob = w < 768;
           fr = computeFraming(w, h);
+          flip = measureTitleFlip(domRefsRef.current.title.current, mob);
           renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mob ? 1.5 : 2));
           renderer.setSize(w, h);
           camera.fov = fr.fov;
@@ -595,27 +701,28 @@ export function BandhilkiKnotScene({
           camera.updateProjectionMatrix();
           debug.isMobile = mob;
           if (introComplete) {
-            applyPose(evaluatePose(cfg.p4End + 0.01, 0, ptrCurX, ptrCurY, scrollP));
+            applyDomSettled();
+            applyFrameToSceneAndDom(animState, 0, ptrCurX, ptrCurY, scrollP, true);
             renderer.render(scene, camera);
             updateBounds();
           }
         };
 
-        // Pause GPU work when hero is scrolled out of view or tab is hidden!
         let inViewport = true;
         let tabHidden = document.hidden;
         let lastPerf = performance.now();
+        let tlTime = 0;
         const fpsSamples: number[] = [];
 
         const io =
           typeof IntersectionObserver !== "undefined" && sectionRef.current
             ? new IntersectionObserver(
-                ([entry]) => {
-                  inViewport = entry.isIntersecting;
-                  lastPerf = performance.now();
-                },
-                { threshold: 0.01 }
-              )
+              ([entry]) => {
+                inViewport = entry.isIntersecting;
+                lastPerf = performance.now();
+              },
+              { threshold: 0.01 }
+            )
             : null;
         if (io && sectionRef.current) io.observe(sectionRef.current);
 
@@ -650,17 +757,23 @@ export function BandhilkiKnotScene({
           ptrCurX += (ptrTargetX - ptrCurX) * 0.06;
           ptrCurY += (ptrTargetY - ptrCurY) * 0.06;
 
-          if (!introComplete) {
-            timelineT += dt;
-            if (timelineT >= cfg.p4End) {
-              completeIntro();
-              return;
+          if (!introComplete && masterTl) {
+            tlTime += dt;
+            masterTl.time(tlTime);
+            // Emit navReveal updates only when meaningfully changed to avoid churn
+            if (Math.abs(animState.navReveal - lastNavEmit) > 0.04) {
+              lastNavEmit = animState.navReveal;
+              onIntroStateRef.current?.({
+                phase: animState.phase,
+                reveal: animState.navReveal,
+              });
             }
-            applyPose(evaluatePose(timelineT, 0, ptrCurX, ptrCurY, scrollP));
+            if (introComplete) return;
+            applyFrameToSceneAndDom(animState, 0, ptrCurX, ptrCurY, scrollP, false);
             renderer.render(scene, camera);
           } else {
             const idleElapsed = idleStartPerf !== null ? (now - idleStartPerf) / 1000 : 0;
-            applyPose(evaluatePose(cfg.p4End + 0.01, idleElapsed, ptrCurX, ptrCurY, scrollP));
+            applyFrameToSceneAndDom(animState, idleElapsed, ptrCurX, ptrCurY, scrollP, true);
             renderer.render(scene, camera);
           }
         };
@@ -670,6 +783,7 @@ export function BandhilkiKnotScene({
 
         cleanup = () => {
           window.cancelAnimationFrame(rafId);
+          masterTl?.kill();
           io?.disconnect();
           window.removeEventListener("keydown", onKeyDown);
           window.removeEventListener("pointermove", onPointerMove);
@@ -703,24 +817,24 @@ export function BandhilkiKnotScene({
     };
   }, [sectionRef]);
 
-  const wrapperPositionClass = overlayMode && !fallbackReason ? "fixed inset-0 z-[85]" : "absolute inset-0 z-0";
+  const vignetteRef = useRef<HTMLDivElement | null>(null);
+  const wrapperPositionClass =
+    overlayMode && !fallbackReason ? "fixed inset-0 z-[85]" : "absolute inset-0 z-0";
 
   if (fallbackReason) {
     return (
-      <div
-        className="pointer-events-none absolute inset-0 z-0 flex items-center justify-center lg:justify-end lg:pr-[6vw]"
-      >
+      <div className="pointer-events-none absolute inset-0 z-0 flex items-center justify-center overflow-hidden lg:justify-end">
         <img
           src={assetUrl("assets/models/circle-fallback.webp")}
           alt="Bandhilki — Five interconnected sculptural hands forming a circle"
-          className="h-auto w-[min(74vw,340px)] select-none object-contain drop-shadow-[0_24px_48px_rgba(0,0,0,0.65)] lg:w-[min(41vw,540px)]"
+          className="h-auto w-[min(80vw,350px)] select-none object-contain drop-shadow-[0_28px_64px_rgba(0,0,0,0.75)] lg:w-[min(56vw,780px)] lg:translate-x-[12%]"
           loading="eager"
           decoding="async"
         />
         {!isReducedFallback ? (
           <div
             role="status"
-            className="pointer-events-auto absolute bottom-20 left-5 right-5 z-20 mx-auto max-w-md rounded-md border border-[#F7F5EF]/15 bg-[#0D0D0B]/85 px-4 py-2 font-mono text-[10px] tracking-[0.14em] text-[#918B80] sm:left-8 sm:right-auto lg:bottom-24 lg:left-12"
+            className="pointer-events-auto absolute bottom-24 left-5 right-5 z-20 mx-auto max-w-md rounded-md border border-[#F7F5EF]/15 bg-[#0D0D0B]/85 px-4 py-2 font-mono text-[10px] tracking-[0.14em] text-[#918B80] sm:left-8 sm:right-auto lg:bottom-28 lg:left-12"
           >
             {fallbackReason}
           </div>
@@ -737,12 +851,13 @@ export function BandhilkiKnotScene({
         style={{ opacity: canvasReady ? 1 : 0 }}
       />
       <div
+        ref={vignetteRef}
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 transition-opacity duration-300"
+        className="pointer-events-none absolute inset-0"
         style={{
-          opacity: vignetteOpacity,
+          opacity: 0.32,
           background:
-            "radial-gradient(ellipse 56% 52% at 50% 50%, rgba(13,13,11,0) 0%, rgba(13,13,11,0.34) 68%, rgba(13,13,11,0.88) 100%)",
+            "radial-gradient(ellipse 58% 54% at 50% 50%, rgba(13,13,11,0) 0%, rgba(13,13,11,0.34) 68%, rgba(13,13,11,0.90) 100%)",
         }}
       />
       {showSkip ? (
@@ -751,7 +866,7 @@ export function BandhilkiKnotScene({
           type="button"
           onClick={() => skipAction?.()}
           aria-label="Skip opening sculpture animation"
-          className="pointer-events-auto fixed bottom-6 right-5 z-[110] rounded-full border border-[#F5F0E6]/30 bg-[#0D0D0B]/75 px-5 py-2.5 bk-font-display text-[10px] font-semibold uppercase tracking-[0.22em] text-[#F5F0E6] backdrop-blur-sm transition-colors hover:border-[#FF681F] hover:text-[#FF681F] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF681F] sm:bottom-8 sm:right-10"
+          className="pointer-events-auto fixed bottom-6 right-5 z-[110] rounded-full border border-[#F5F0E6]/30 bg-[#0D0D0B]/80 px-5 py-2.5 bk-font-display text-[10px] font-semibold uppercase tracking-[0.22em] text-[#F5F0E6] backdrop-blur-sm transition-colors hover:border-[#FF681F] hover:text-[#FF681F] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF681F] sm:bottom-8 sm:right-10"
         >
           Skip Intro
         </button>

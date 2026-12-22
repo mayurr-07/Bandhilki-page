@@ -1,14 +1,8 @@
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowRight, ArrowUpRight, Check } from "lucide-react";
+import { ArrowRight, Check } from "lucide-react";
 import { useState } from "react";
 import { cn } from "../../utils/cn";
 import { TECH_CAPABILITIES } from "../data/content";
-import { MagneticButton } from "./MagneticButton";
-
-interface TechnologyChapterProps {
-  portalRoute: string;
-  portalLabel: string;
-}
 
 /**
  * CHAPTER 06 — THE TECHNOLOGY BEHIND THE EXPERIENCE
@@ -16,10 +10,7 @@ interface TechnologyChapterProps {
  * Selecting or hovering any row illuminates the Electric Orange marker and
  * swaps the architectural blueprint panel reflecting real platform capabilities.
  */
-export function TechnologyChapter({
-  portalRoute,
-  portalLabel,
-}: TechnologyChapterProps) {
+export function TechnologyChapter() {
   const [activeId, setActiveId] = useState(TECH_CAPABILITIES[0].id);
   const current =
     TECH_CAPABILITIES.find((item) => item.id === activeId) ?? TECH_CAPABILITIES[0];
@@ -35,20 +26,19 @@ export function TechnologyChapter({
             06 / The Technology Behind The Experience
           </span>
           <span className="font-mono text-[10px] uppercase tracking-[0.24em] text-[#4F493F]">
-            Real Platform Capabilities
+            Under the Hood
           </span>
         </div>
 
         <div className="mt-12 grid gap-8 lg:grid-cols-[1.2fr_0.8fr] lg:items-end">
           <h2 className="bk-stagger-block bk-font-display text-[clamp(2.2rem,5.2vw,4.9rem)] font-medium uppercase leading-[0.94] tracking-[-0.04em] text-[#12110E]">
-            Warmth in front.
+            Built to run
             <br />
-            <span className="text-[#B94317]">Precision</span> underneath.
+            <span className="text-[#B94317]">smoothly</span> on event day.
           </h2>
           <p className="bk-stagger-block max-w-md text-sm leading-relaxed text-[#4F493F] lg:justify-self-end">
-            Every human moment is supported by quiet operational engineering —
-            authentic workflows wired to the live Bandhilki backend, never
-            embellished with invented specs.
+            The practical systems behind registration, selection, email invites,
+            and check-in at the gate.
           </p>
         </div>
 
@@ -169,17 +159,6 @@ export function TechnologyChapter({
                     </li>
                   ))}
                 </ul>
-
-                <div className="pt-3">
-                  <MagneticButton
-                    to={portalRoute}
-                    className="bk-btn-ember"
-                    cursorLabel="PORTAL"
-                  >
-                    <span>{portalLabel}</span>
-                    <ArrowUpRight className="h-4 w-4" />
-                  </MagneticButton>
-                </div>
               </motion.div>
             </AnimatePresence>
           </div>

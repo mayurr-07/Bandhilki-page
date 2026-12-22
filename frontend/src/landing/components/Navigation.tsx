@@ -1,14 +1,11 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowUpRight, Menu, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
 import { cn } from "../../utils/cn";
 import { BRAND_LINKS, CHAPTER_NAV } from "../data/content";
 import { BandhilkiWordmark } from "./BandhilkiWordmark";
 
 interface NavigationProps {
-  portalRoute: string;
-  portalLabel: string;
   activeChapter: string;
   introReveal?: number;
 }
@@ -17,7 +14,7 @@ interface NavigationProps {
  * Architectural top navigation + vertical edge chapter progress rail +
  * full-screen editorial index drawer.
  */
-export function Navigation({ portalRoute, portalLabel, activeChapter, introReveal = 1 }: NavigationProps) {
+export function Navigation({ activeChapter, introReveal = 1 }: NavigationProps) {
   const [scrolled, setScrolled] = useState(false);
   const [scrollPct, setScrollPct] = useState(0);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -125,15 +122,6 @@ export function Navigation({ portalRoute, portalLabel, activeChapter, introRevea
           </div>
 
           <div className="flex items-center gap-3">
-            <Link
-              to={portalRoute}
-              data-cursor="LOGIN"
-              className="hidden items-center gap-1.5 rounded-full border border-[#F7F5EF]/24 px-4 py-2 bk-eyebrow text-[#F7F5EF] transition-colors hover:border-[#FF681F] hover:bg-[#FF681F] hover:text-[#0D0D0B] sm:inline-flex"
-            >
-              <span>{portalLabel}</span>
-              <ArrowUpRight className="h-3.5 w-3.5" />
-            </Link>
-
             <button
               ref={triggerBtnRef}
               type="button"
@@ -234,14 +222,6 @@ export function Navigation({ portalRoute, portalLabel, activeChapter, introRevea
                   {BRAND_LINKS.communityInstagramHandle}
                   <ArrowUpRight className="h-3.5 w-3.5" />
                 </a>
-                <Link
-                  to={portalRoute}
-                  onClick={() => setMenuOpen(false)}
-                  className="bk-btn-ember"
-                >
-                  <span>{portalLabel}</span>
-                  <ArrowUpRight className="h-4 w-4" />
-                </Link>
               </div>
             </div>
           </motion.div>

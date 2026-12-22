@@ -3,21 +3,13 @@ import { BRAND_LINKS } from "../data/content";
 import { BandhilkiWordmark } from "./BandhilkiWordmark";
 import { MagneticButton } from "./MagneticButton";
 
-interface InvitationChapterProps {
-  portalRoute: string;
-  portalLabel: string;
-}
-
 /**
  * CHAPTER 08 — THE INVITATION
  * Full-bleed Electric Orange (#FF681F) climax! Total chromatic inversion from
  * the Obsidian hero — bold obsidian ink typography, colossal Marathi watermark,
  * and magnetic CTA pills flowing down into the dark colophon footer.
  */
-export function InvitationChapter({
-  portalRoute,
-  portalLabel,
-}: InvitationChapterProps) {
+export function InvitationChapter() {
   return (
     <section
       id="invitation"
@@ -70,15 +62,6 @@ export function InvitationChapter({
             cursorLabel="FOLLOW"
           >
             <span>Community ({BRAND_LINKS.communityInstagramHandle})</span>
-            <ArrowUpRight className="h-4 w-4" />
-          </MagneticButton>
-
-          <MagneticButton
-            to={portalRoute}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-full border-2 border-[#0D0D0B] px-8 py-4 bk-eyebrow font-bold text-[#0D0D0B] transition-colors hover:bg-[#0D0D0B] hover:text-[#F5F0E6] sm:w-auto"
-            cursorLabel="PORTAL"
-          >
-            <span>{portalLabel}</span>
             <ArrowUpRight className="h-4 w-4" />
           </MagneticButton>
         </div>

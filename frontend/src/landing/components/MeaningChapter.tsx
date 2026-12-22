@@ -18,12 +18,14 @@ export function MeaningChapter() {
     "बांधिलकी",
   ];
   const ribbonB = [
-    "CONNECTED ONLINE",
-    "TOGETHER IN LIFE",
+    "PEOPLE",
+    "PLACES",
+    "CONVERSATIONS",
     "आपली माणसं",
     "आपल्या आठवणी",
-    "CONNECTED ONLINE",
-    "TOGETHER IN LIFE",
+    "PEOPLE",
+    "PLACES",
+    "CONVERSATIONS",
     "आपली माणसं",
     "आपल्या आठवणी",
   ];
@@ -54,7 +56,7 @@ export function MeaningChapter() {
         <div className="bk-stagger-block flex flex-wrap items-center justify-between gap-4 border-b border-[#12110E]/16 pb-4">
           <span className="bk-eyebrow text-[#4F493F]">01 / The Meaning</span>
           <span className="font-mono text-[10px] uppercase tracking-[0.24em] text-[#4F493F]">
-            Marathi · Noun · A Bond That Lasts
+            Marathi · Word &amp; Meaning
           </span>
         </div>
 
@@ -106,26 +108,21 @@ export function MeaningChapter() {
 
           <div className="bk-stagger-block space-y-6">
             <p className="bk-font-display text-[clamp(1.75rem,3.6vw,3.1rem)] font-medium leading-[1.08] tracking-[-0.03em] text-[#12110E]">
-              Not just a word.
+              A bond you keep,
               <br />
-              Not just a gathering.
-              <br />
-              <span className="text-[#B94317]">
-                A connection that asks you to show up.
-              </span>
+              <span className="text-[#B94317]">not just a word you say.</span>
             </p>
             <p className="max-w-lg text-sm leading-[1.75] text-[#4F493F] sm:text-base">
-              Some bonds begin as a comment, a joke, or a shared moment on a
-              screen. Bandhilki exists for the moment those invisible threads
-              become real presence, shared laughter, and collective memory.
+              It starts online — a comment, a stream, a familiar name. Bandhilki
+              brings those people into the same room, face to face.
             </p>
           </div>
 
           <ol className="bk-stagger-block divide-y divide-[#12110E]/16 border-y border-[#12110E]/16 lg:self-end">
             {[
-              ["01", "Connection", "Turning distant handles into familiar faces."],
-              ["02", "Togetherness", "Holding space where a room breathes as one."],
-              ["03", "Commitment", "Staying connected long after the lights come on."],
+              ["01", "Connection", "Meeting the people behind the names."],
+              ["02", "Togetherness", "Sharing a room instead of a screen."],
+              ["03", "Commitment", "Showing up again, not just once."],
             ].map(([n, title, line]) => (
               <li
                 key={n}

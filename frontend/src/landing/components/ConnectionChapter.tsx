@@ -47,7 +47,7 @@ export function ConnectionChapter() {
         <div className="bk-stagger-block flex flex-wrap items-center justify-between gap-4 border-b border-[#F7F5EF]/14 pb-4">
           <span className="bk-eyebrow text-[#FF681F]">02 / The Connection</span>
           <span className="font-mono text-[10px] uppercase tracking-[0.24em] text-[#918B80]">
-            Interactive Curtain · Drag Across
+            Drag to compare
           </span>
         </div>
 
@@ -59,8 +59,7 @@ export function ConnectionChapter() {
             <span className="text-[#FF681F]">lives.</span>
           </h2>
           <p className="bk-stagger-block max-w-sm text-sm leading-relaxed text-[#918B80]">
-            Drag the orange thread across the frame to move from digital signal
-            into real-world presence.
+            Drag across to move from screen to room.
           </p>
         </div>
       </div>
@@ -87,9 +86,9 @@ export function ConnectionChapter() {
           />
 
           <div className="relative z-10 flex items-center justify-between">
-            <span className="bk-eyebrow text-[#B94317]">Layer B · In Real Life</span>
+            <span className="bk-eyebrow text-[#B94317]">In Person</span>
             <span className="font-mono text-[11px] uppercase tracking-[0.22em] text-[#4F493F]">
-              Presence · Voice · Memory
+              Voices · Faces · One Room
             </span>
           </div>
 
@@ -104,10 +103,10 @@ export function ConnectionChapter() {
 
           <div className="relative z-10 flex items-end justify-between text-xs text-[#4F493F] sm:text-sm">
             <span className="font-mono text-[10px] uppercase tracking-[0.22em]">
-              Bandhilki Experience
+              Bandhilki
             </span>
             <span className="max-w-xs text-right">
-              Shared rooms turn online communities into bonds worth keeping.
+              Real conversations change how people know each other.
             </span>
           </div>
         </div>
@@ -129,9 +128,9 @@ export function ConnectionChapter() {
           />
 
           <div className="relative z-10 flex items-center justify-between">
-            <span className="bk-eyebrow text-[#918B80]">Layer A · Online Signal</span>
+            <span className="bk-eyebrow text-[#918B80]">Online</span>
             <span className="font-mono text-[11px] uppercase tracking-[0.22em] text-[#918B80]">
-              Feed · Click · Handle
+              Comments · Handles · Distance
             </span>
           </div>
 
@@ -140,17 +139,17 @@ export function ConnectionChapter() {
               Online
             </p>
             <p className="mt-4 font-mono text-xs uppercase tracking-[0.26em] text-[#918B80] sm:text-sm">
-              01 / Screen to screen · Distant pixels
+              Screen to screen
             </p>
           </div>
 
           <div className="relative z-10 flex items-end justify-between text-xs text-[#918B80] sm:text-sm">
             <span className="max-w-xs">
-              Communities begin online — sparked by shared culture, humour, and
-              everyday conversation.
+              Started around the Shreeman Legend community — built to go beyond
+              the comment section.
             </span>
             <span className="font-mono text-[10px] uppercase tracking-[0.22em]">
-              Shreeman Legend Origin Context
+              Origin
             </span>
           </div>
         </div>

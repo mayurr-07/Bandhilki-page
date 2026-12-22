@@ -1,7 +1,6 @@
 /* ==========================================================================
    BANDHILKI — COMPLETE CREATIVE REDESIGN
-   Scoped design system under `.bk-experience` so existing authenticated routes
-   (/login, /dashboard, /scanner, etc.) remain completely untouched.
+   Scoped design system under `.bk-experience` for the standalone landing page.
    ========================================================================== */
 
 .bk-experience {

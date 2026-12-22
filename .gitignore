@@ -4,11 +4,6 @@ dist/
 *.local
 .DS_Store
 frontend/node_modules/
-backend/node_modules/
 frontend/dist/
-backend/dist/
-backend/.env
 frontend/.env.development
 frontend/.env.production
-backend/sample-pass.pdf
-backend/src/scratch/

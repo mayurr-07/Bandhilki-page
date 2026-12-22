@@ -75,9 +75,10 @@ export interface CircleTransformsMeta {
 
 export type IntroPhase =
   | "preparing"
-  | "arrival"
-  | "movement"
-  | "transition"
-  | "settlement"
+  | "void"
+  | "monument"
+  | "connection"
+  | "identity"
+  | "hero"
   | "settled"
   | "fallback";

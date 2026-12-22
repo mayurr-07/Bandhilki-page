@@ -37,7 +37,7 @@ function PosterVisual({ poster }: { poster: ExperiencePoster }) {
           {poster.meta}
         </span>
         <span className="font-mono text-[10px] uppercase tracking-[0.22em]">
-          Replaceable Slot
+          Photo Slot
         </span>
       </div>
 
@@ -60,8 +60,8 @@ function PosterVisual({ poster }: { poster: ExperiencePoster }) {
       </div>
 
       <div className="relative z-10 flex items-center justify-between border-t border-dashed border-current/35 pt-3 font-mono text-[10px] uppercase tracking-[0.2em]">
-        <span>Community Archive</span>
-        <span>Drop Approved Photo</span>
+        <span>Bandhilki Archive</span>
+        <span>Awaiting Photo</span>
       </div>
     </div>
   );
@@ -82,7 +82,7 @@ export function ExperiencesChapter() {
         <div className="bk-stagger-block flex flex-wrap items-center justify-between gap-4 border-b border-[#F7F5EF]/14 pb-4">
           <span className="bk-eyebrow text-[#FF681F]">03 / Experiences</span>
           <span className="font-mono text-[10px] uppercase tracking-[0.24em] text-[#918B80]">
-            Exhibition Archive · Replaceable Photography
+            Archive
           </span>
         </div>
 

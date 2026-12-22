@@ -78,7 +78,7 @@ function FilmPlate({
             </div>
 
             <div className="flex items-center justify-between font-mono text-[9px] uppercase tracking-[0.2em] opacity-55">
-              <span>Awaiting Authentic Photo</span>
+              <span>Photo Slot</span>
               <span className="h-1.5 w-1.5 rounded-full bg-[#FF681F]" />
             </div>
           </div>
@@ -139,20 +139,17 @@ export function MemoriesChapter() {
         <div className="bk-stagger-block flex flex-wrap items-center justify-between gap-4 border-b border-[#F7F5EF]/14 pb-4">
           <span className="bk-eyebrow text-[#FF681F]">04 / The Memories</span>
           <span className="font-mono text-[10px] uppercase tracking-[0.24em] text-[#918B80]">
-            Analog Contact Sheet · Click Any Frame
+            Contact Sheet · Photo Slots
           </span>
         </div>
 
         <div className="mt-12 grid gap-8 lg:grid-cols-[1.2fr_0.8fr] lg:items-end">
           <h2 className="bk-stagger-block bk-font-display text-[clamp(2.2rem,5.4vw,5.1rem)] font-medium uppercase leading-[0.94] tracking-[-0.04em]">
-            A community.
-            <br />A connection.
-            <br />A <span className="text-[#FFC247]">thousand memories.</span>
+            Moments worth <span className="text-[#FFC247]">keeping.</span>
           </h2>
           <p className="bk-stagger-block max-w-sm text-sm leading-relaxed text-[#918B80] lg:justify-self-end">
-            Built to hold authentic Bandhilki moments as photography is added.
-            Every frame is wired to a single data registry — zero stock photos
-            disguised as real events.
+            Space reserved for real photographs from Bandhilki gatherings. No
+            stock images filling in for the real thing.
           </p>
         </div>
 

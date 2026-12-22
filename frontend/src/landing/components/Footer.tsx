@@ -1,14 +1,8 @@
 import { ArrowUpRight } from "lucide-react";
-import { Link } from "react-router-dom";
 import { BRAND_LINKS, CHAPTER_NAV } from "../data/content";
 import { BandhilkiWordmark } from "./BandhilkiWordmark";
 
-interface FooterProps {
-  portalRoute: string;
-  portalLabel: string;
-}
-
-export function Footer({ portalRoute, portalLabel }: FooterProps) {
+export function Footer() {
   return (
     <footer className="bg-[#0D0D0B] px-5 pb-12 pt-16 text-[#F7F5EF] sm:px-8 lg:px-12">
       <div className="mx-auto max-w-[1600px]">
@@ -16,9 +10,8 @@ export function Footer({ portalRoute, portalLabel }: FooterProps) {
           <div className="space-y-4">
             <BandhilkiWordmark tone="dark" size="md" showMarathi />
             <p className="max-w-sm text-sm leading-relaxed text-[#918B80]">
-              Connected online. Together in life. An independent community
-              experience platform turning digital bonds into shared real-world
-              memories.
+              An independent platform bringing online communities together in
+              person.
             </p>
           </div>
 
@@ -44,15 +37,6 @@ export function Footer({ portalRoute, portalLabel }: FooterProps) {
           <div>
             <p className="bk-eyebrow text-[#918B80]">Destinations</p>
             <ul className="mt-4 space-y-2.5 text-sm text-[#F7F5EF]/80">
-              <li>
-                <Link
-                  to={portalRoute}
-                  className="bk-underline inline-flex items-center gap-1 transition-colors hover:text-[#FF681F]"
-                >
-                  <span>{portalLabel}</span>
-                  <ArrowUpRight className="h-3.5 w-3.5" />
-                </Link>
-              </li>
               <li>
                 <a
                   href={BRAND_LINKS.communityInstagramUrl}

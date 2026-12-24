@@ -2,9 +2,8 @@ import { IMPACT_FACTS } from "../data/content";
 
 /**
  * CHAPTER 07 — REAL IMPACT
- * Monumental proportional scale statement using ONLY verified facts:
- * ~2,700 registrations, 200 selected, and QR verification used successfully.
- * Visualizes the selection ratio honestly without inventing attendance counts.
+ * Monumental scale statement using verified figures:
+ * ~10,000 registrations, 200 selected, and QR verification used at the event.
  */
 export function ImpactChapter() {
   return (
@@ -34,8 +33,8 @@ export function ImpactChapter() {
           <span className="text-[#FF681F]">for real.</span>
         </h2>
 
-        {/* Monumental proportional bar comparing registrations vs selected */}
-        <div className="bk-stagger-block mt-16 space-y-6 border-y border-[#F7F5EF]/16 py-10 sm:py-14">
+        {/* Monumental stats comparing registrations vs selected */}
+        <div className="bk-stagger-block mt-16 border-y border-[#F7F5EF]/16 py-10 sm:py-14">
           <div className="grid gap-8 lg:grid-cols-2 lg:items-end">
             <div>
               <span className="font-mono text-[10px] uppercase tracking-[0.24em] text-[#918B80]">
@@ -68,21 +67,6 @@ export function ImpactChapter() {
                 Participants selected from the pool. Separate from total
                 attendance.
               </p>
-            </div>
-          </div>
-
-          {/* Exact proportional visual bar: 200 vs ~2,700 */}
-          <div className="pt-4">
-            <div className="mb-2 flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.2em] text-[#918B80]">
-              <span>Selection Proportion</span>
-              <span className="text-[#FFC247]">200 selected of ~2,700 registered</span>
-            </div>
-            <div className="relative h-6 w-full overflow-hidden bg-[#191713]">
-              <div className="h-full w-full border border-[#F7F5EF]/15" />
-              <div
-                className="bk-ratio-bar absolute inset-y-0 left-0 bg-[#FF681F]"
-                style={{ width: `${IMPACT_FACTS.selectionBarPct}%` }}
-              />
             </div>
           </div>
         </div>

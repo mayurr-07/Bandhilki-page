@@ -185,7 +185,10 @@ export function MemoriesChapter() {
               exit={{ scale: 0.96, y: 12, opacity: 0 }}
               transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-lg border border-[#F7F5EF]/20 bg-[#191713] p-6 text-[#F7F5EF] sm:p-8"
+              className={cn(
+                "w-full border border-[#F7F5EF]/20 bg-[#191713] p-6 text-[#F7F5EF] sm:p-8",
+                selected.src ? "max-w-3xl" : "max-w-lg"
+              )}
             >
               <div className="flex items-center justify-between border-b border-[#F7F5EF]/14 pb-4">
                 <span className="font-mono text-xs uppercase tracking-[0.22em] text-[#FF681F]">
@@ -200,19 +203,30 @@ export function MemoriesChapter() {
                   <X className="h-4 w-4" />
                 </button>
               </div>
+              {selected.src ? (
+                <div className="mt-6 overflow-hidden border border-[#F7F5EF]/12 bg-[#0D0D0B]">
+                  <img
+                    src={selected.src}
+                    alt={selected.alt}
+                    className="max-h-[65vh] w-full object-contain"
+                  />
+                </div>
+              ) : null}
               <h3 className="bk-font-display mt-6 text-2xl font-medium">
                 {selected.caption}
               </h3>
               <p className="mt-3 text-sm leading-relaxed text-[#918B80]">
                 {selected.note}
               </p>
-              <p className="mt-6 border-t border-dashed border-[#F7F5EF]/16 pt-4 font-mono text-[10px] leading-relaxed text-[#FFC247]">
-                Slot ready: set `src` on `{selected.id}` inside{" "}
-                <span className="text-[#F7F5EF]">
-                  src/landing/data/content.ts
-                </span>{" "}
-                to display the approved photograph here.
-              </p>
+              {!selected.src ? (
+                <p className="mt-6 border-t border-dashed border-[#F7F5EF]/16 pt-4 font-mono text-[10px] leading-relaxed text-[#FFC247]">
+                  Slot ready: set `src` on `{selected.id}` inside{" "}
+                  <span className="text-[#F7F5EF]">
+                    src/landing/data/content.ts
+                  </span>{" "}
+                  to display the approved photograph here.
+                </p>
+              ) : null}
             </motion.div>
           </motion.div>
         ) : null}

@@ -9,7 +9,7 @@ import { useCallback, useRef, useState } from "react";
  */
 export function ConnectionChapter() {
   const [split, setSplit] = useState(52);
-  const [dragging, setDragging] = useState(false);
+  const draggingRef = useRef<boolean>(false);
   const stageRef = useRef<HTMLDivElement | null>(null);
 
   const updateFromClientX = useCallback((clientX: number) => {
@@ -21,22 +21,36 @@ export function ConnectionChapter() {
   }, []);
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    setDragging(true);
-    e.currentTarget.setPointerCapture(e.pointerId);
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    draggingRef.current = true;
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // Ignore capture errors on synthetic/unsupported pointers
+    }
     updateFromClientX(e.clientX);
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!dragging) return;
+    if (!draggingRef.current) return;
     updateFromClientX(e.clientX);
   };
 
   const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
-    setDragging(false);
-    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-      e.currentTarget.releasePointerCapture(e.pointerId);
+    draggingRef.current = false;
+    try {
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
+    } catch {
+      // Ignore if pointer capture was already released
     }
   };
+
+  const showInLifeLeftLabels = split <= 22;
+  const showInLifeRightLabels = split < 82;
+  const showOnlineLeftLabels = split > 18;
+  const showOnlineRightLabels = split >= 78;
 
   return (
     <section
@@ -72,10 +86,14 @@ export function ConnectionChapter() {
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
+        onLostPointerCapture={handlePointerUp}
         className="relative h-[62vh] min-h-[420px] max-h-[680px] w-full cursor-ew-resize select-none overflow-hidden touch-none border-y border-[#F7F5EF]/14"
       >
         {/* BACK LAYER — "IN LIFE" (Warm Ivory + Electric Orange humanity) */}
-        <div className="absolute inset-0 flex flex-col justify-between bg-[#F5F0E6] p-6 text-[#12110E] sm:p-12 lg:p-16">
+        <div
+          data-layer="in-life"
+          className="absolute inset-0 z-0 isolate flex flex-col justify-between bg-[#F5F0E6] p-6 text-[#12110E] sm:p-12 lg:p-16"
+        >
           <div
             aria-hidden="true"
             className="pointer-events-none absolute right-[-8%] top-1/2 h-[65vmin] w-[65vmin] -translate-y-1/2 rounded-full"
@@ -85,9 +103,19 @@ export function ConnectionChapter() {
             }}
           />
 
-          <div className="relative z-10 flex items-center justify-between">
-            <span className="bk-eyebrow text-[#B94317]">In Person</span>
-            <span className="font-mono text-[11px] uppercase tracking-[0.22em] text-[#4F493F]">
+          <div className="relative z-10 flex items-center justify-between gap-4">
+            <span
+              className={`bk-eyebrow text-[#B94317] transition-opacity duration-200 ${
+                showInLifeLeftLabels ? "opacity-100" : "opacity-0"
+              }`}
+            >
+              In Person
+            </span>
+            <span
+              className={`font-mono text-[11px] uppercase tracking-[0.22em] text-[#4F493F] transition-opacity duration-200 ${
+                showInLifeRightLabels ? "opacity-100" : "opacity-0"
+              }`}
+            >
               Voices · Faces · One Room
             </span>
           </div>
@@ -101,11 +129,19 @@ export function ConnectionChapter() {
             </p>
           </div>
 
-          <div className="relative z-10 flex items-end justify-between text-xs text-[#4F493F] sm:text-sm">
-            <span className="font-mono text-[10px] uppercase tracking-[0.22em]">
+          <div className="relative z-10 flex items-end justify-between gap-4 text-xs text-[#4F493F] sm:text-sm">
+            <span
+              className={`font-mono text-[10px] uppercase tracking-[0.22em] transition-opacity duration-200 ${
+                showInLifeLeftLabels ? "opacity-100" : "opacity-0"
+              }`}
+            >
               Bandhilki
             </span>
-            <span className="max-w-xs text-right">
+            <span
+              className={`max-w-xs text-right transition-opacity duration-200 ${
+                showInLifeRightLabels ? "opacity-100" : "opacity-0"
+              }`}
+            >
               Real conversations change how people know each other.
             </span>
           </div>
@@ -113,7 +149,8 @@ export function ConnectionChapter() {
 
         {/* FRONT CLIPPED LAYER — "ONLINE" (Cold architectural wireframe grid) */}
         <div
-          className="absolute inset-0 flex flex-col justify-between bg-[#0D0D0B] p-6 text-[#F7F5EF] sm:p-12 lg:p-16"
+          data-layer="online"
+          className="absolute inset-0 z-10 flex flex-col justify-between bg-[#0D0D0B] p-6 text-[#F7F5EF] sm:p-12 lg:p-16"
           style={{ clipPath: `inset(0 ${100 - split}% 0 0)` }}
         >
           {/* Architectural coordinate grid */}
@@ -127,9 +164,19 @@ export function ConnectionChapter() {
             }}
           />
 
-          <div className="relative z-10 flex items-center justify-between">
-            <span className="bk-eyebrow text-[#918B80]">Online</span>
-            <span className="font-mono text-[11px] uppercase tracking-[0.22em] text-[#918B80]">
+          <div className="relative z-10 flex items-center justify-between gap-4">
+            <span
+              className={`bk-eyebrow text-[#918B80] transition-opacity duration-200 ${
+                showOnlineLeftLabels ? "opacity-100" : "opacity-0"
+              }`}
+            >
+              Online
+            </span>
+            <span
+              className={`font-mono text-[11px] uppercase tracking-[0.22em] text-[#918B80] transition-opacity duration-200 ${
+                showOnlineRightLabels ? "opacity-100" : "opacity-0"
+              }`}
+            >
               Comments · Handles · Distance
             </span>
           </div>
@@ -143,12 +190,20 @@ export function ConnectionChapter() {
             </p>
           </div>
 
-          <div className="relative z-10 flex items-end justify-between text-xs text-[#918B80] sm:text-sm">
-            <span className="max-w-xs">
+          <div className="relative z-10 flex items-end justify-between gap-4 text-xs text-[#918B80] sm:text-sm">
+            <span
+              className={`max-w-xs transition-opacity duration-200 ${
+                showOnlineLeftLabels ? "opacity-100" : "opacity-0"
+              }`}
+            >
               Started around the Shreeman Legend community — built to go beyond
               the comment section.
             </span>
-            <span className="font-mono text-[10px] uppercase tracking-[0.22em]">
+            <span
+              className={`font-mono text-[10px] uppercase tracking-[0.22em] transition-opacity duration-200 ${
+                showOnlineRightLabels ? "opacity-100" : "opacity-0"
+              }`}
+            >
               Origin
             </span>
           </div>

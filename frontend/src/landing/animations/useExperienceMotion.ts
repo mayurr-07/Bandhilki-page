@@ -198,21 +198,6 @@ export function useExperienceMotion(
           },
         });
       });
-
-      const ratioBar = root.querySelector<HTMLElement>(".bk-ratio-bar");
-      if (ratioBar) {
-        gsap.from(ratioBar, {
-          scaleX: 0,
-          transformOrigin: "left center",
-          duration: 1.4,
-          ease: "power3.out",
-          scrollTrigger: {
-            trigger: ratioBar,
-            start: "top 88%",
-            once: true,
-          },
-        });
-      }
     }, root);
 
     let disposed = false;

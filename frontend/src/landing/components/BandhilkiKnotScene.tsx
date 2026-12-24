@@ -30,7 +30,6 @@ export interface BandhilkiKnotSceneProps {
   onIntroState?: (state: { phase: IntroPhase; reveal: number }) => void;
 }
 
-const SESSION_KEY = "bk_circle_intro_seen_v1";
 const LOAD_TIMEOUT_MS = 18_000;
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
@@ -189,17 +188,17 @@ export function BandhilkiKnotScene({
       (typeof window !== "undefined" &&
         window.matchMedia("(prefers-reduced-motion: reduce)").matches);
 
-    const sessionAlreadySeen = (() => {
-      try {
-        return !replayForced && window.sessionStorage.getItem(SESSION_KEY) === "1";
-      } catch {
-        return false;
-      }
-    })();
+    if ("scrollRestoration" in window.history) {
+      window.history.scrollRestoration = "manual";
+    }
+    if (!window.location.hash) {
+      window.scrollTo({ top: 0, left: 0, behavior: "instant" as ScrollBehavior });
+    }
 
+    const sessionAlreadySeen = false;
     const scrollAlreadyMoved = window.scrollY > 40;
     const isMobileInit = window.innerWidth < 768;
-    const startSettled = !replayForced && (sessionAlreadySeen || scrollAlreadyMoved);
+    const startSettled = !replayForced && scrollAlreadyMoved;
     const durations = getIntroDurations(isMobileInit);
 
     const debug: HeroDebugInfo = {
@@ -231,11 +230,7 @@ export function BandhilkiKnotScene({
     window.__BK_HERO_DEBUG__ = debug;
 
     const markSeen = () => {
-      try {
-        window.sessionStorage.setItem(SESSION_KEY, "1");
-      } catch {
-        // Ignore restricted storage contexts
-      }
+      // Intro intentionally replays on every page load/refresh.
     };
 
     const emitState = (phase: IntroPhase, reveal: number) => {
@@ -300,7 +295,6 @@ export function BandhilkiKnotScene({
       setShowSkip(false);
       setOverlayMode(false);
       markSeen();
-      document.body.style.overflow = "";
       applyDomSettled();
       emitState("fallback", 1);
     };
@@ -318,10 +312,8 @@ export function BandhilkiKnotScene({
     let disposed = false;
     let rafId = 0;
     let cleanup = () => { };
-    const prevOverflow = document.body.style.overflow;
 
     if (!startSettled) {
-      document.body.style.overflow = "hidden";
       setOverlayMode(true);
       setShowSkip(true);
       applyDomVoid();
@@ -617,23 +609,28 @@ export function BandhilkiKnotScene({
         updateBounds();
         setCanvasReady(true);
 
-        let introComplete = startSettled;
-        let idleStartPerf: number | null = startSettled ? performance.now() : null;
+        const scrolledDuringLoad = !replayForced && window.scrollY > 24;
+        const effectiveStartSettled = startSettled || scrolledDuringLoad;
+        if (scrolledDuringLoad) {
+          debug.scrollSkipped = true;
+          Object.assign(animState, createInitialIntroState(fr, true, debug.isMobile));
+          setOverlayMode(false);
+          setShowSkip(false);
+          applyDomSettled();
+          applyFrameToSceneAndDom(animState, 0, 0, 0, 0, true);
+          renderer.render(scene, camera);
+          updateBounds();
+          emitState("settled", 1);
+        }
+
+        let introComplete = effectiveStartSettled;
+        let idleStartPerf: number | null = effectiveStartSettled ? performance.now() : null;
         let ptrTargetX = 0,
           ptrTargetY = 0,
           ptrCurX = 0,
           ptrCurY = 0;
         let scrollP = 0;
-        let lastNavEmit = startSettled ? 1 : 0;
-
-        const updateScroll = () => {
-          const el = sectionRef.current;
-          if (!el) return;
-          const rect = el.getBoundingClientRect();
-          const vh = window.innerHeight || 1;
-          scrollP = clamp01(-rect.top / Math.max(rect.height, vh));
-        };
-        updateScroll();
+        let lastNavEmit = effectiveStartSettled ? 1 : 0;
 
         let masterTl: ReturnType<typeof buildCinematicIntroTimeline> | null = null;
 
@@ -645,7 +642,6 @@ export function BandhilkiKnotScene({
           Object.assign(animState, createInitialIntroState(fr, true, debug.isMobile));
           idleStartPerf = performance.now();
           markSeen();
-          document.body.style.overflow = prevOverflow;
           setShowSkip(false);
           setOverlayMode(false);
           if (vignetteEl) vignetteEl.style.opacity = "0.32";
@@ -656,7 +652,20 @@ export function BandhilkiKnotScene({
           emitState("settled", 1);
         };
 
-        if (!startSettled) {
+        const updateScroll = () => {
+          const el = sectionRef.current;
+          if (!el) return;
+          const rect = el.getBoundingClientRect();
+          const vh = window.innerHeight || 1;
+          scrollP = clamp01(-rect.top / Math.max(rect.height, vh));
+          if (!introComplete && window.scrollY > 24) {
+            debug.scrollSkipped = true;
+            finishIntro();
+          }
+        };
+        updateScroll();
+
+        if (!effectiveStartSettled) {
           emitState("void", 0);
           masterTl = buildCinematicIntroTimeline({
             state: animState,
@@ -790,7 +799,6 @@ export function BandhilkiKnotScene({
           window.removeEventListener("scroll", updateScroll);
           window.removeEventListener("resize", onResize);
           document.removeEventListener("visibilitychange", onVisibility);
-          document.body.style.overflow = prevOverflow;
           sculpture?.dispose();
           envHandle?.dispose();
           renderer.dispose();

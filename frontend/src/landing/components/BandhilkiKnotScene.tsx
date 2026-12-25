@@ -159,7 +159,6 @@ export function BandhilkiKnotScene({
   onIntroState,
 }: BandhilkiKnotSceneProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const skipBtnRef = useRef<HTMLButtonElement | null>(null);
   const onIntroStateRef = useRef(onIntroState);
   onIntroStateRef.current = onIntroState;
   const domRefsRef = useRef(domRefs);
@@ -167,10 +166,8 @@ export function BandhilkiKnotScene({
 
   const [fallbackReason, setFallbackReason] = useState<string | null>(null);
   const [isReducedFallback, setIsReducedFallback] = useState(false);
-  const [showSkip, setShowSkip] = useState(false);
   const [overlayMode, setOverlayMode] = useState(true);
   const [canvasReady, setCanvasReady] = useState(false);
-  const [skipAction, setSkipAction] = useState<(() => void) | null>(null);
 
   useEffect(() => {
     const mountNode = containerRef.current;
@@ -292,7 +289,6 @@ export function BandhilkiKnotScene({
       debug.fallbackReason = reason;
       setIsReducedFallback(reduced);
       setFallbackReason(reason);
-      setShowSkip(false);
       setOverlayMode(false);
       markSeen();
       applyDomSettled();
@@ -315,12 +311,10 @@ export function BandhilkiKnotScene({
 
     if (!startSettled) {
       setOverlayMode(true);
-      setShowSkip(true);
       applyDomVoid();
       emitState("preparing", 0);
     } else {
       setOverlayMode(false);
-      setShowSkip(false);
       applyDomSettled();
       emitState("settled", 1);
     }
@@ -615,7 +609,6 @@ export function BandhilkiKnotScene({
           debug.scrollSkipped = true;
           Object.assign(animState, createInitialIntroState(fr, true, debug.isMobile));
           setOverlayMode(false);
-          setShowSkip(false);
           applyDomSettled();
           applyFrameToSceneAndDom(animState, 0, 0, 0, 0, true);
           renderer.render(scene, camera);
@@ -642,7 +635,6 @@ export function BandhilkiKnotScene({
           Object.assign(animState, createInitialIntroState(fr, true, debug.isMobile));
           idleStartPerf = performance.now();
           markSeen();
-          setShowSkip(false);
           setOverlayMode(false);
           if (vignetteEl) vignetteEl.style.opacity = "0.32";
           applyDomSettled();
@@ -682,8 +674,6 @@ export function BandhilkiKnotScene({
         } else {
           markSeen();
         }
-
-        setSkipAction(() => finishIntro);
 
         const onKeyDown = (e: KeyboardEvent) => {
           if (e.key === "Escape" && !introComplete) {
@@ -868,17 +858,6 @@ export function BandhilkiKnotScene({
             "radial-gradient(ellipse 58% 54% at 50% 50%, rgba(13,13,11,0) 0%, rgba(13,13,11,0.34) 68%, rgba(13,13,11,0.90) 100%)",
         }}
       />
-      {showSkip ? (
-        <button
-          ref={skipBtnRef}
-          type="button"
-          onClick={() => skipAction?.()}
-          aria-label="Skip opening sculpture animation"
-          className="pointer-events-auto fixed bottom-6 right-5 z-[110] rounded-full border border-[#F5F0E6]/30 bg-[#0D0D0B]/80 px-5 py-2.5 bk-font-display text-[10px] font-semibold uppercase tracking-[0.22em] text-[#F5F0E6] backdrop-blur-sm transition-colors hover:border-[#FF681F] hover:text-[#FF681F] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF681F] sm:bottom-8 sm:right-10"
-        >
-          Skip Intro
-        </button>
-      ) : null}
     </div>
   );
 }

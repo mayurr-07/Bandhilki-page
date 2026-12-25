@@ -226,11 +226,6 @@ export function HeroChapter({
               >
                 आपली माणसं. आपल्या आठवणी.
               </span>
-              <span className="hidden h-3 w-[1px] bg-[#F5F0E6]/18 xl:inline-block" aria-hidden="true" />
-              <span className="hidden items-center gap-2 xl:inline-flex">
-                <span className="h-1.5 w-1.5 rounded-full bg-[#FF681F]" aria-hidden="true" />
-                <span>Scroll</span>
-              </span>
             </div>
           </div>
         </div>
